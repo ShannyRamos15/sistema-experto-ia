@@ -1,0 +1,68 @@
+"""
+pruebas_streamlit.py  -  Prueba la página de Streamlit sin abrir el navegador (streamlit.testing.AppTest).
+Revisa: los 14 ejemplos cargan sin error, un JSON inválido bloquea las preguntas,
+un ambiguo pregunta la dirección y un caso completo llega hasta la comparación.
+Uso:  python pruebas_streamlit.py
+"""
+import os
+from streamlit.testing.v1 import AppTest
+
+CARPETA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ejemplos_json")
+APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_streamlit.py")
+
+
+def abrir():
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    return at
+
+
+def cargar(at, nombre):
+    at.sidebar.selectbox[0].select(nombre).run()
+    at.sidebar.button[0].click().run()   # "Cargar ejemplo"
+    assert not at.exception, at.exception
+    return at
+
+
+def texto(at):
+    return " ".join(m.value for m in at.markdown) + " ".join(str(e.value) for e in at.error)
+
+
+def siguiente(at, valor=None):
+    if valor is not None:
+        if at.main.radio:
+            at.main.radio[0].set_value(valor).run()
+        else:
+            at.main.selectbox[0].select(valor).run()
+    next(b for b in at.button if b.label == "Siguiente ➜").click().run()
+    assert not at.exception, at.exception
+
+
+# 1) Todos los ejemplos cargan sin excepción
+for nombre in sorted(f for f in os.listdir(CARPETA) if f.endswith(".json")):
+    at = cargar(abrir(), nombre)
+    bloqueado = "Preguntas bloqueadas" in texto(at)
+    assert bloqueado == ("invalido" in nombre), f"{nombre}: bloqueo de preguntas incorrecto"
+    print(f"ok  {nombre}  ({'bloqueado' if bloqueado else 'preguntas abiertas'})")
+
+# 2) Inválido: no aparece el botón Siguiente
+at = cargar(abrir(), "12_invalido_costo_negativo.json")
+assert not any(b.label == "Siguiente ➜" for b in at.button)
+
+# 3) Ambiguo: la primera pregunta es la dirección (P3)
+at = cargar(abrir(), "08_grafo_direccion_ambigua.json")
+assert "dirigidas" in " ".join(m.value for m in at.markdown)
+
+# 4) Flujo completo: 07 con heurística -> Greedy vs A* hasta la comparación
+at = cargar(abrir(), "07_grafo_heuristica.json")
+siguiente(at, "Evaluar heurísticas")
+siguiente(at, "A")
+siguiente(at, "H")
+next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
+assert not at.exception, at.exception
+etiquetas = [t.label for t in at.tabs]
+assert etiquetas == ["🔹 Greedy", "🔹 A*", "📊 Comparación"], etiquetas
+todo = texto(at) + " ".join(s.value for s in at.success)
+assert "A → C → F → H" in todo and "A → C → E → H" in todo, "rutas esperadas de Greedy y A*"
+print("ok  flujo completo 07 (Greedy A→C→F→H, A* A→C→E→H)")
+print("Todas las pruebas pasaron")

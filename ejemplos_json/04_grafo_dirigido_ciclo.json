@@ -1,0 +1,11 @@
+{
+  "tipo": "grafo",
+  "dirigido": true,
+  "grafo": {
+    "A": ["B"],
+    "B": ["C", "D"],
+    "C": ["A"],
+    "D": ["E"],
+    "E": []
+  }
+}
