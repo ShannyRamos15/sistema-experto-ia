@@ -55,7 +55,7 @@ Nota: si nadie la abre en varios días, Streamlit la "duerme"; al entrar aparece
 | `comparacion.py` | Valeria | 5 y 6: gráficas, tabla comparativa y conclusión automática |
 | `app_streamlit.py` | Luis | Interfaz web (Streamlit) que une todo: flujo 1 a 6, preguntas una a una |
 | `app.py` | Luis | Interfaz Gradio (respaldo) |
-| `ejemplos_json/` | Shanny | 15 casos de prueba (ver `ejemplos_json/CASOS.md`) |
+| `ejemplos_json/` | Shanny | 18 casos de prueba (ver `ejemplos_json/CASOS.md`) |
 | `pruebas_*.py` | Todos | Pruebas automáticas: cada una termina con "Todas las pruebas pasaron" |
 
 ## Pruebas
@@ -73,14 +73,29 @@ Listas simples, grafo ponderado, laberinto (matriz 0/1), grafo con heurística
 (`tipo`, `dirigido`, `grafo`, `objetivo_heuristica`, `heuristica`) y optimización
 (`tipo`, `problema`, `dominio`, `valores_objetivo`). Ejemplos de cada uno en `ejemplos_json/`.
 
+El ejemplo del manual §4.4 (`"S": [("A", 2), ("B", 4)]`) también se acepta escrito como JSON:
+`"S": [["A", 2], ["B", 4]]` se lee como grafo ponderado. Si falta `objetivo_heuristica` y un solo nodo
+tiene h = 0, ese nodo se toma como objetivo de la heurística (se avisa en pantalla). Ver el caso 18.
+
 ## Greedy y A* como en clase (Semanas 7 y 8)
 - **Greedy:** frontera `heapq` con `(h(n), nodo)`; `visitados` se marca al descubrir; los costos no se usan para decidir.
-  Tabla: `Paso | Extrae | N(x) | h(v) | Frontera actual`.
+  Tabla: `Paso | Extrae | Padre | N(x) | h(v) | Frontera actual` (las columnas de clase más `Padre`, que pide el manual §8.2).
 - **A\*:** frontera `heapq` con `(f(n), h(n), nodo)`, con f(n) = g(n) + h(n): menor f y, si empata, menor h.
   Actualiza g y padre si `nuevo_g < g(vecino)`; `procesados` evita repetir; termina al **extraer** el objetivo.
-  Tabla: `Paso | Extrae | N(x) | g(v) | h(v) | f(v)=g+h | Frontera actual`.
+  Tabla: `Paso | Extrae | Padre | N(x) | g(v) | h(v) | f(v)=g+h | Actualización de padres | Frontera actual`.
 - Ejemplo de clase en `ejemplos_json/15_grafo_clase_greedy_astar.json` (S → H): Greedy da S → B → E → H (costo 11);
   A* procesa S → B → D → A → H y da la ruta S → B → D → H (costo 9).
+
+## Otros detalles del manual
+- **Elegir algoritmos (§8.1):** el motor propone el contraste, y en el paso 4 se puede cambiar con
+  "Algoritmos de contraste"; solo aparecen los compatibles con los datos. El recomendado siempre se ejecuta.
+- **Criterio y métricas (§7):** se muestran en el paso 4, antes de ejecutar.
+- **Memoria (§9.3, complementaria):** se mide el pico con `tracemalloc` en una segunda ejecución idéntica,
+  para que la medición no infle el tiempo. Aparece como "Memoria máxima (KB)".
+- **Ruta válida vs óptima (§9.3):** la conclusión dice qué algoritmo garantiza el costo óptimo con esos datos
+  (UCS; A* con h(n) admisible; BFS si todos los costos son iguales) y cuáles solo encontraron una ruta válida.
+- **Grafo sin costos:** con "Camino de menor costo" se ejecutan BFS, UCS (costo 1 por conexión) y DFS.
+- La versión de Streamlit está fija (`streamlit==1.67.0`) para que la página publicada no cambie sola.
 
 ## Supuestos
 - En Hill Climbing el peso de la arista es la evaluación local f(A,B) del estado al que se llega, no un costo acumulado g(n).

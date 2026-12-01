@@ -31,7 +31,7 @@ from analisis import analizar_json, aplicar_direccion, agregar_heuristica
 from motor import preguntas_pendientes, inferir, METAS
 from busquedas import ejecutar_busqueda
 from optimizacion import ejecutar_optimizacion
-from comparacion import dibujar, grafica_convergencia, tabla_resumen, comparar
+from comparacion import dibujar, grafica_convergencia, tabla_resumen, comparar, NOMBRE_CRITERIO
 
 CARPETA_EJEMPLOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ejemplos_json")
 
@@ -612,6 +612,37 @@ def caja_heuristica(ses):
             st.rerun()
 
 
+ALGORITMOS_RUTA = ("BFS", "DFS", "UCS", "Greedy", "A*")
+NOMBRE_METRICA = {"exito": "éxito", "longitud": "longitud del camino", "costo_total": "costo total",
+                  "nodos_expandidos": "nodos expandidos", "tiempo_ms": "tiempo (ms)", "mejor_valor": "mejor valor",
+                  "evaluaciones": "evaluaciones de la función", "iteraciones": "iteraciones o generaciones",
+                  "reinicios_usados": "reinicios", "memoria_kb": "memoria máxima (KB)"}
+
+
+def elegir_contraste(exp):
+    """
+    Manual §8.1: el usuario puede seleccionar los algoritmos del experimento.
+    El recomendado queda fijo (la hipótesis habla de él); el contraste se puede cambiar,
+    pero solo entre algoritmos compatibles con estos datos.
+    """
+    if "contraste_motor" not in exp:
+        exp["contraste_motor"] = list(exp["contraste"])  # lo que propusieron las reglas
+    opciones = [a for a in exp.get("compatibles_busqueda", []) if a != exp["recomendado"]]
+    if not opciones:
+        return
+    elegidos = st.multiselect(
+        f"Algoritmos de contraste (el recomendado, {exp['recomendado']}, siempre se ejecuta)",
+        opciones, default=[a for a in exp["contraste"] if a in opciones],
+        key=f"contraste_{st.session_state.version}_{exp['regla']}",
+        help="Solo aparecen los algoritmos compatibles con estos datos. Las reglas proponen un contraste; puedes cambiarlo.")
+    # Se conserva el orden de las opciones para que la comparación sea estable
+    exp["contraste"] = [a for a in opciones if a in elegidos]
+    exp["ejecutar"] = [exp["recomendado"]] + exp["contraste"]
+    if exp["contraste"] != exp["contraste_motor"]:
+        st.caption("Cambiaste el contraste que propusieron las reglas ("
+                   + (", ".join(exp["contraste_motor"]) or "ninguno") + "). La hipótesis original puede no aplicar a todos.")
+
+
 def panel_motor(ses):
     plan = ses["plan"]
     seccion(4, "Motor de inferencia")
@@ -635,6 +666,8 @@ def panel_motor(ses):
             f"<div class='sub'>Se ejecutará: {_e(', '.join(exp['ejecutar']))}</div></div></div>"
             f"<div class='experimento'><div class='preg'>{_e(exp['pregunta'])}</div><dl>"
             f"<dt>Hipótesis</dt><dd>{_e(exp['hipotesis'])}</dd>"
+            f"<dt>Criterio</dt><dd>{_e(NOMBRE_CRITERIO.get(exp['criterio'], exp['criterio']))}</dd>"
+            f"<dt>Métricas</dt><dd>{_e(', '.join(NOMBRE_METRICA.get(m, m) for m in exp['metricas']))}</dd>"
             f"<dt>Fundamento</dt><dd>{_e(exp['justificacion'])}</dd>"
             f"<dt>Condiciones</dt><dd>{_e(exp['condiciones'])}</dd></dl></div>", unsafe_allow_html=True)
     if plan["descartados"]:
@@ -647,6 +680,8 @@ def panel_motor(ses):
     if plan["pedir_datos"]:
         st.error("**Falta corregir antes de ejecutar:**\n\n" + "\n".join(f"- {x}" for x in plan["pedir_datos"]))
         return
+    if exp and not exp["variantes"] and exp["recomendado"] in ALGORITMOS_RUTA:
+        elegir_contraste(exp)
     etiqueta = "Ejecutar experimento" if not ses["resultados"] else "Volver a ejecutar"
     if plan["listo"] and st.button(etiqueta, type="primary", width="stretch", icon=":material/play_arrow:"):
         try:

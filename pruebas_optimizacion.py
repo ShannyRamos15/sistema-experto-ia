@@ -59,6 +59,12 @@ revisar("empate" in comp["conclusion"] and "Con menos expansiones: A*" in comp["
         "Conclusión reconoce el empate A*/UCS y desempata por expansiones")
 revisar("se confirma" in comp["conclusion"], "Conclusión dice si la hipótesis se confirma")
 revisar(any("1 ms" in adv for adv in comp["advertencias"]), "Advierte que tiempos < 1 ms no son concluyentes")
+revisar("Garantía: costo óptimo garantizado por UCS" in comp["conclusion"] and "solo ruta válida" in comp["conclusion"],
+        "Conclusión separa ruta óptima garantizada (UCS) de ruta válida (A* sin dato de admisibilidad, Greedy)")
+comp = comparar(resultados, {"criterio": "costo_total", "recomendado": "A*", "justificacion": "x", "h_admisible": True})
+revisar("A* (h(n) admisible" in comp["conclusion"] and "Greedy (no garantiza" in comp["conclusion"],
+        "Con h(n) admisible: A* y UCS garantizan el óptimo; Greedy solo da una ruta válida")
+revisar("Memoria máxima (KB)" not in comp["tabla"].columns, "Sin ejecutar_busqueda no se inventa la memoria")
 
 sin = bfs({"A": {"B": 1}, "B": {"A": 1}, "C": {}}, "A", "C")
 fig = dibujar(sin, {"grafo": {"A": {"B": 1}, "B": {"A": 1}, "C": {}}, "inicio": "A", "objetivo": "C", "laberinto": None})

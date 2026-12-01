@@ -1,6 +1,6 @@
 """
 pruebas_streamlit.py  -  Prueba la página de Streamlit sin abrir el navegador (streamlit.testing.AppTest).
-Revisa: los 14 ejemplos cargan sin error, un JSON inválido bloquea las preguntas,
+Revisa: los 18 ejemplos cargan sin error, un JSON inválido bloquea las preguntas,
 un ambiguo pregunta la dirección y un caso completo llega hasta la comparación.
 Uso:  python pruebas_streamlit.py
 """
@@ -78,4 +78,31 @@ assert res["Greedy"]["ruta"] == list("SBEH") and res["A*"]["ruta"] == list("SBDH
 assert res["A*"]["orden"] == list("SBDAH"), "orden de procesamiento de A* de la clase"
 assert "Tabla de iteraciones" in " ".join(e.label for e in at.expander), "tabla de iteraciones visible"
 print("ok  ejemplo de clase 15 (Greedy S→B→E→H costo 11, A* S→B→D→H costo 9)")
+# 6) El usuario cambia el contraste (manual §8.1) y ve criterio y métricas antes de ejecutar (§7)
+at = cargar(abrir(), "15_grafo_clase_greedy_astar.json")
+siguiente(at, "Evaluar heurísticas")
+siguiente(at, "S")
+siguiente(at, "H")
+assert "Criterio" in texto(at) and "memoria máxima (KB)" in texto(at), "criterio y métricas visibles antes de ejecutar"
+selector = at.multiselect[0]
+assert selector.value == ["A*"] and "UCS" in selector.options and "BFS" in selector.options
+selector.set_value(["UCS", "A*"]).run()
+next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
+assert not at.exception, at.exception
+etiquetas = [t.label for t in at.tabs]
+assert etiquetas == ["Greedy", "UCS", "A*", "Comparación"], etiquetas
+assert all(r.get("memoria_kb") is not None for r in at.session_state.ses["resultados"]), "memoria medida"
+print("ok  contraste elegido por el usuario (Greedy + UCS + A*) y memoria medida")
+
+# 7) Formato del manual §4.4 con listas de pares: pregunta la dirección y luego ejecuta A* vs UCS y Greedy
+at = cargar(abrir(), "18_grafo_manual_pares_heuristica.json")
+siguiente(at, "Sí, dirigidas")
+siguiente(at, "Camino de menor costo")
+siguiente(at, "S")
+siguiente(at, "H")
+next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
+assert not at.exception, at.exception
+res = {r["algoritmo"]: r for r in at.session_state.ses["resultados"]}
+assert res["A*"]["ruta"] == list("SBDH") and res["UCS"]["costo_total"] == 9 and res["Greedy"]["costo_total"] == 11
+print("ok  listas de pares del manual §4.4 (A* y UCS costo 9, Greedy costo 11)")
 print("Todas las pruebas pasaron")

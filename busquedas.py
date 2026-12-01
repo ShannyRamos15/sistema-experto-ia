@@ -27,6 +27,7 @@ Convenciones de clase:
 
 import heapq
 import time
+import tracemalloc
 from collections import deque
 
 
@@ -62,6 +63,11 @@ def _validar(grafo, inicio, objetivo, heuristica, necesita_h, nombre):
         if faltan:
             return f"{nombre}: falta h(n) para {_lista(faltan[:5])}."
     return None
+
+
+def _padre_txt(padre, nodo):
+    """Padre del nodo extraído para la columna "Padre" (manual §8.2); el inicio no tiene padre."""
+    return _txt(padre[nodo]) if padre.get(nodo) is not None else "—"
 
 
 def reconstruir_ruta(padre, objetivo):
@@ -345,7 +351,7 @@ def greedy(grafo, inicio, objetivo, heuristica=None):
     visitados = {inicio}            # evita repetir nodos (se marca al descubrir)
     padre = {inicio: None}          # sirve para reconstruir la ruta
     orden_procesamiento = []        # columna "Extrae"
-    historial = [{"Paso": 0, "Extrae": "—", "N(x)": "—", "h(v)": "—",
+    historial = [{"Paso": 0, "Extrae": "—", "Padre": "—", "N(x)": "—", "h(v)": "—",
                   "Frontera actual": mostrar_frontera(frontera)}]
     frontera_max, paso = 1, 0
 
@@ -354,7 +360,7 @@ def greedy(grafo, inicio, objetivo, heuristica=None):
         orden_procesamiento.append(actual)
         paso += 1
         if actual == objetivo:                           # si es la meta, terminamos
-            historial.append({"Paso": paso, "Extrae": _txt(actual), "N(x)": "—",
+            historial.append({"Paso": paso, "Extrae": _txt(actual), "Padre": _padre_txt(padre, actual), "N(x)": "—",
                               "h(v)": "objetivo", "Frontera actual": "TERMINAR"})
             break
         vecinos_nuevos, valores_h = [], []
@@ -366,7 +372,7 @@ def greedy(grafo, inicio, objetivo, heuristica=None):
                 vecinos_nuevos.append(_txt(vecino))
                 valores_h.append(f"h({_txt(vecino)})={_num(heuristica[vecino])}")
         frontera_max = max(frontera_max, len(frontera))
-        historial.append({"Paso": paso, "Extrae": _txt(actual),
+        historial.append({"Paso": paso, "Extrae": _txt(actual), "Padre": _padre_txt(padre, actual),
                           "N(x)": ", ".join(vecinos_nuevos) if vecinos_nuevos else "—",
                           "h(v)": ", ".join(valores_h) if valores_h else "—",
                           "Frontera actual": mostrar_frontera(frontera)})
@@ -402,8 +408,8 @@ def a_estrella(grafo, inicio, objetivo, heuristica=None):
     orden_procesamiento = []
     frontera = [(g[inicio] + heuristica[inicio], heuristica[inicio], inicio)]
     heapq.heapify(frontera)
-    historial = [{"Paso": 0, "Extrae": "—", "N(x)": "—", "g(v)": "—", "h(v)": "—", "f(v)=g+h": "—",
-                  "Frontera actual": mostrar_frontera(frontera)}]
+    historial = [{"Paso": 0, "Extrae": "—", "Padre": "—", "N(x)": "—", "g(v)": "—", "h(v)": "—", "f(v)=g+h": "—",
+                  "Actualización de padres": "—", "Frontera actual": mostrar_frontera(frontera)}]
     frontera_max, paso = 1, 0
 
     while frontera:
@@ -414,10 +420,11 @@ def a_estrella(grafo, inicio, objetivo, heuristica=None):
         orden_procesamiento.append(actual)
         paso += 1
         if actual == objetivo:                                 # A* termina al EXTRAER el objetivo
-            historial.append({"Paso": paso, "Extrae": _txt(actual), "N(x)": "—", "g(v)": "—",
-                              "h(v)": "objetivo", "f(v)=g+h": "—", "Frontera actual": "TERMINAR"})
+            historial.append({"Paso": paso, "Extrae": _txt(actual), "Padre": _padre_txt(padre, actual), "N(x)": "—",
+                              "g(v)": "—", "h(v)": "objetivo", "f(v)=g+h": "—",
+                              "Actualización de padres": "— (objetivo)", "Frontera actual": "TERMINAR"})
             break
-        vecinos_registro, valores_g, valores_h, valores_f = [], [], [], []
+        vecinos_registro, valores_g, valores_h, valores_f, padres_nuevos = [], [], [], [], []
         for vecino, costo_arista in grafo[actual].items():
             nuevo_g = g[actual] + costo_arista
             v = _txt(vecino)
@@ -432,15 +439,17 @@ def a_estrella(grafo, inicio, objetivo, heuristica=None):
                 valores_g.append(f"g({v})={_num(nuevo_g)}" if g_anterior is None
                                  else f"g({v}): {_num(g_anterior)}→{_num(nuevo_g)}")
                 valores_f.append(f"f({v})={_num(f_vecino)}")
+                padres_nuevos.append(f"padre({v})={_txt(actual)}")
             else:                                              # el candidato no mejora
                 valores_g.append(f"{v}: cand.{_num(nuevo_g)}, conserva {_num(g[vecino])}")
                 valores_f.append(f"{v}: sin actualización")
         frontera_max = max(frontera_max, len({n for _, _, n in frontera if n not in procesados}))
-        historial.append({"Paso": paso, "Extrae": _txt(actual),
+        historial.append({"Paso": paso, "Extrae": _txt(actual), "Padre": _padre_txt(padre, actual),
                           "N(x)": ", ".join(vecinos_registro) if vecinos_registro else "—",
                           "g(v)": ", ".join(valores_g) if valores_g else "—",
                           "h(v)": ", ".join(valores_h) if valores_h else "—",
                           "f(v)=g+h": ", ".join(valores_f) if valores_f else "—",
+                          "Actualización de padres": ", ".join(padres_nuevos) if padres_nuevos else "sin cambios",
                           "Frontera actual": mostrar_frontera(frontera)})
 
     resultado = _resultado(nombre, grafo, inicio, objetivo, padre, orden_procesamiento, historial, reloj,
@@ -456,5 +465,24 @@ def ejecutar_busqueda(nombre, entrada):
     """Corre un algoritmo de ruta con la 'entrada' que arma inferir()."""
     if nombre not in ALGORITMOS_BUSQUEDA:
         raise ValueError(f"Algoritmo de búsqueda desconocido: {nombre}")
-    return ALGORITMOS_BUSQUEDA[nombre](entrada["grafo"], entrada["inicio"], entrada["objetivo"],
-                                       entrada.get("heuristica"))
+    funcion = ALGORITMOS_BUSQUEDA[nombre]
+    argumentos = (entrada["grafo"], entrada["inicio"], entrada["objetivo"], entrada.get("heuristica"))
+    resultado = funcion(*argumentos)
+    resultado["memoria_kb"] = medir_memoria_kb(funcion, *argumentos)
+    return resultado
+
+
+def medir_memoria_kb(funcion, *argumentos):
+    """
+    Memoria máxima (KB) que usa una ejecución, medida con tracemalloc (manual §9.3, complementaria).
+    Se mide en una segunda ejecución idéntica para que tracemalloc no infle el tiempo reportado.
+    """
+    if tracemalloc.is_tracing():
+        return None  # ya hay otra medición en curso; no se mezclan
+    tracemalloc.start()
+    try:
+        funcion(*argumentos)
+        _, pico = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return round(pico / 1024, 1)

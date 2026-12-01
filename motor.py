@@ -74,8 +74,8 @@ BASE_REGLAS = {
            "fundamento": "Manual §5 y §7: informar por qué una técnica no procede."},
     # Pertinencia y contraste
     "E1": {"si": "Meta = pocos pasos, o meta = menor costo con todos los costos iguales",
-           "entonces": "Recomendar BFS; contrastar con DFS por orden y expansiones",
-           "fundamento": "BFS explora por niveles (cola FIFO) y encuentra la ruta con menos aristas. Con costos iguales, menos aristas = menor costo."},
+           "entonces": "Recomendar BFS; contrastar con DFS por orden y expansiones (y con UCS si la meta es menor costo)",
+           "fundamento": "BFS explora por niveles (cola FIFO) y encuentra la ruta con menos aristas. Con costos iguales, menos aristas = menor costo, así que UCS debe dar el mismo costo."},
     "E2": {"si": "Meta = menor costo, costos distintos y sin h(n) utilizable",
            "entonces": "Recomendar UCS; contrastar con BFS y DFS para ver el efecto de ignorar los pesos",
            "fundamento": "UCS expande siempre el menor g(n) y garantiza la ruta de menor costo con costos >= 0."},
@@ -169,9 +169,8 @@ def _metas_posibles(analisis):
     h = analisis["hechos"]
     if _es_optimizacion(analisis):
         return ["optimizar"]
-    metas = ["pocos_pasos"]
-    if h["tiene_costos"] or _es_laberinto(analisis):
-        metas.append("costo_minimo")
+    # "Menor costo" se ofrece siempre: sin costos explícitos UCS usa costo 1 por conexión (manual §4.1)
+    metas = ["pocos_pasos", "costo_minimo"]
     metas.append("explorar")
     if h["tiene_heuristica"] or _es_laberinto(analisis):
         metas.append("heuristicas")
@@ -471,10 +470,17 @@ def inferir(analisis, respuestas=None):
         detalle = "Todos los costos son iguales: la ruta con menos pasos también es la de menor costo." \
             if meta == "costo_minimo" else ""
         _activar(salida, "E1", detalle)
-        experimento = _experimento(1, "E1", "¿Qué estrategia encuentra la ruta con menos pasos?",
-                                   "BFS encontrará la ruta con menos aristas; DFS puede encontrar una más larga y "
-                                   "expandir un número distinto de nodos.",
-                                   "BFS", ["DFS"], "longitud")
+        if meta == "costo_minimo":
+            # Costos iguales (o costo 1 por conexión): UCS entra como contraste para comprobarlo
+            experimento = _experimento(1, "E1", "Con costos iguales, ¿BFS obtiene el mismo costo que UCS?",
+                                       "BFS y UCS obtendrán el mismo costo total, porque con costos iguales la ruta "
+                                       "con menos aristas es la de menor costo; DFS puede dar una ruta más cara.",
+                                       "BFS", ["UCS", "DFS"], "costo_total")
+        else:
+            experimento = _experimento(1, "E1", "¿Qué estrategia encuentra la ruta con menos pasos?",
+                                       "BFS encontrará la ruta con menos aristas; DFS puede encontrar una más larga y "
+                                       "expandir un número distinto de nodos.",
+                                       "BFS", ["DFS"], "longitud")
     elif meta == "costo_minimo" and heuristica_usable:
         _activar(salida, "E3")
         garantia = "garantiza el óptimo porque h(n) no sobreestima" if (_es_laberinto(analisis) and movimientos == 4) or \
@@ -560,14 +566,19 @@ def inferir(analisis, respuestas=None):
                          "costo_movimiento": costo_mov if _es_laberinto(analisis) else None,
                          **params}
     experimento["condiciones"] = _condiciones(analisis, salida["entrada"], meta)
+    # Datos para que la conclusión distinga "ruta válida" de "ruta óptima garantizada" (manual §9.3)
+    experimento["costos_iguales"] = bool(hechos["costos_iguales"]) if not _es_laberinto(analisis) else True
+    experimento["h_admisible"] = (heuristica_usable and ((_es_laberinto(analisis) and movimientos == 4)
+                                                         or bool(hechos["heuristica_admisible"])))
+    experimento["compatibles_busqueda"] = [a for a in ("BFS", "DFS", "UCS", "Greedy", "A*") if a in salida["compatibles"]]
     salida["experimento"] = experimento
     salida["listo"] = True
     return _cerrar(salida)
 
 
 def _experimento(id_, regla, pregunta, hipotesis, recomendado, contraste, criterio, variantes=None):
-    metricas_ruta = ["exito", "longitud", "costo_total", "nodos_expandidos", "tiempo_ms"]
-    metricas_opt = ["mejor_valor", "evaluaciones", "iteraciones", "reinicios_usados", "tiempo_ms"]
+    metricas_ruta = ["exito", "longitud", "costo_total", "nodos_expandidos", "tiempo_ms", "memoria_kb"]
+    metricas_opt = ["mejor_valor", "evaluaciones", "iteraciones", "reinicios_usados", "tiempo_ms", "memoria_kb"]
     return {"id": id_, "regla": regla, "pregunta": pregunta, "hipotesis": hipotesis,
             "recomendado": recomendado, "contraste": list(contraste), "variantes": variantes or [],
             "ejecutar": [], "criterio": criterio,

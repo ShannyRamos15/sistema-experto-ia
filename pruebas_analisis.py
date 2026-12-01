@@ -23,6 +23,9 @@ ESPERADO = {
     "12_invalido_costo_negativo.json":     ("invalido", "grafo_ponderado",  None),
     "13_invalido_laberinto_irregular.json":("invalido", "laberinto",        None),
     "14_grafo_hill_climbing.json":         ("valido",   "grafo_ponderado",  "grafo"),
+    "16_arbol_ponderado_hill_climbing.json":  ("valido", "grafo_ponderado",  "arbol"),
+    "17_arbol_dirigido_hill_climbing.json":   ("valido", "grafo_ponderado",  "arbol"),
+    "18_grafo_manual_pares_heuristica.json":  ("ambiguo", "grafo_heuristica", "grafo"),
 }
 
 fallas = 0
@@ -70,5 +73,16 @@ revisar(analizar_json('{"A": {"B": true}, "B": {"A": 1}}')["estado"] == "invalid
 h = analizar_json('{"tipo":"grafo","grafo":{"A":{"B":5},"B":{"A":5}},"objetivo_heuristica":"B","heuristica":{"A":9,"B":0}}')
 revisar(h["hechos"]["heuristica_admisible"] is False, "detecta heurística que sobreestima")
 revisar(analizar_json('{"laberinto": [[1, 1], [1, 1]]}')["estado"] == "invalido", "laberinto sin celdas libres")
+
+
+# Formato del manual §4.4 escrito como JSON: listas de pares [vecino, costo]
+r = analizar_json(cargar_archivo(os.path.join(CARPETA, "18_grafo_manual_pares_heuristica.json")))
+revisar(r["problema"]["grafo"]["S"] == {"A": 2, "B": 4} and r["hechos"]["tiene_costos"]
+        and r["hechos"]["objetivo_heuristica"] == "H",
+        "listas de pares -> grafo ponderado; objetivo de h(n) deducido (único h = 0)")
+r = analizar_json('{"A": [["B", 2]], "B": [["A", "dos"]]}')
+revisar(r["estado"] == "invalido" and any("dos" in e for e in r["errores"]), "par con costo no numérico -> inválido")
+r = analizar_json(cargar_archivo(os.path.join(CARPETA, "17_arbol_dirigido_hill_climbing.json")))
+revisar(r["hechos"]["es_arbol"] and r["hechos"]["raiz"] == "A", "árbol dirigido: raíz A")
 
 print("\nTodas las pruebas pasaron" if fallas == 0 else f"\n{fallas} prueba(s) fallaron")

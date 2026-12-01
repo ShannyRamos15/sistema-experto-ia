@@ -123,6 +123,51 @@ def _leer_json(contenido, resultado):
 
 
 # ----------------------------------------------------------------------------
+# Listas de pares [vecino, costo] (manual §4.4 escrito como JSON)
+# ----------------------------------------------------------------------------
+def _es_lista_de_pares(valor):
+    """True si es una lista no vacía de pares [vecino, costo] con el vecino como texto."""
+    return (isinstance(valor, list) and len(valor) > 0
+            and all(isinstance(par, list) and len(par) == 2 and isinstance(par[0], str) for par in valor))
+
+
+def _pares_a_diccionario(grafo_crudo, resultado):
+    """
+    El manual (§4.4) escribe el grafo como "S": [("A", 2), ("B", 4)]. En JSON no hay tuplas,
+    así que llega como "S": [["A", 2], ["B", 4]]. Si TODOS los nodos con vecinos usan pares,
+    se convierte a {"S": {"A": 2, "B": 4}} (grafo ponderado). Una lista vacía [] = sin vecinos.
+    Si no hay pares, se devuelve igual que llegó.
+    """
+    if not isinstance(grafo_crudo, dict):
+        return grafo_crudo
+    valores = list(grafo_crudo.values())
+    if not any(_es_lista_de_pares(v) for v in valores):
+        return grafo_crudo
+    if not all(isinstance(v, list) and (len(v) == 0 or _es_lista_de_pares(v)) for v in valores):
+        return grafo_crudo  # mezcla de formatos: la validación normal explica el error
+    convertido = {}
+    for nodo, pares in grafo_crudo.items():
+        convertido[nodo] = {}
+        for vecino, costo in pares:
+            if vecino in convertido[nodo]:
+                resultado["avisos"].append(f"El vecino '{vecino}' aparece repetido en '{nodo}'; se toma el último costo.")
+            convertido[nodo][vecino] = costo
+    resultado["avisos"].append("Las listas de pares [vecino, costo] se leyeron como grafo ponderado (formato del manual §4.4).")
+    return convertido
+
+
+def _normalizar_pares(datos, resultado):
+    """Aplica _pares_a_diccionario al grafo suelto o a la clave "grafo"."""
+    if not isinstance(datos, dict) or "laberinto" in datos or datos.get("tipo") == "optimizacion":
+        return datos
+    if "grafo" in datos:
+        datos = dict(datos)
+        datos["grafo"] = _pares_a_diccionario(datos["grafo"], resultado)
+        return datos
+    return _pares_a_diccionario(datos, resultado)
+
+
+# ----------------------------------------------------------------------------
 # Módulo 2: identificación del formato
 # ----------------------------------------------------------------------------
 def _detectar_formato(datos, resultado):
@@ -337,8 +382,15 @@ def _validar_heuristica(datos, grafo, resultado):
         resultado["errores"].append('La clave "heuristica" debe ser un diccionario {"nodo": valor}.')
         return None, None, False, None
     if objetivo is None:
-        resultado["errores"].append('Falta "objetivo_heuristica": el nodo destino para el que se calculó h(n).')
-        return None, None, False, None
+        # Como en el ejemplo del manual (§4.4), que no nombra el destino: si un solo nodo
+        # tiene h = 0, ese es el objetivo para el que se calculó h(n). Se avisa en pantalla.
+        ceros = [n for n, v in heuristica_cruda.items() if _es_numero(v) and v == 0]
+        if len(ceros) != 1:
+            resultado["errores"].append('Falta "objetivo_heuristica": el nodo destino para el que se calculó h(n). '
+                                        "No se puede deducir porque no hay exactamente un nodo con h = 0.")
+            return None, None, False, None
+        objetivo = ceros[0]
+        resultado["avisos"].append(f'Sin "objetivo_heuristica": se toma {objetivo} porque es el único nodo con h = 0.')
     if objetivo not in grafo:
         resultado["errores"].append(f'"objetivo_heuristica" es "{objetivo}", pero ese nodo no existe en el grafo.')
         return None, None, False, None
@@ -643,6 +695,7 @@ def analizar_json(contenido):
     """
     resultado = _resultado_vacio()
     datos = _leer_json(contenido, resultado)
+    datos = _normalizar_pares(datos, resultado)
     if datos is not None:
         formato = _detectar_formato(datos, resultado)
         resultado["formato"] = formato
