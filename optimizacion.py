@@ -23,6 +23,7 @@ HILL CLIMBING SOBRE GRAFO PONDERADO (manual §2 y §4.2)
 import math
 import random
 import time
+import tracemalloc
 
 
 def _txt(nodo):
@@ -293,11 +294,33 @@ def ejecutar_optimizacion(variante, entrada):
     """
     variante: un elemento de plan["experimento"]["variantes"] (Hill Climbing)
               o el texto "Algoritmo genético".
+    También mide la memoria máxima (KB) con tracemalloc en una segunda ejecución con la misma semilla.
     """
     if variante == "Algoritmo genético" or (isinstance(variante, dict) and variante.get("algoritmo") == "Algoritmo genético"):
-        return algoritmo_genetico(entrada["optimizacion"], entrada["sentido"], entrada["poblacion"],
-                                  entrada["generaciones"], entrada["prob_mutacion"], entrada["semilla"])
-    return hill_climbing(entrada["grafo"], entrada["inicio"], entrada["objetivo"], entrada["sentido"],
-                         entrada["laterales"] if variante["usa_laterales"] else 0,
-                         entrada["reinicios"] if variante["usa_reinicios"] else 0,
-                         entrada["iter_max"], entrada["semilla"], nombre=variante["nombre"])
+        funcion = algoritmo_genetico
+        argumentos = (entrada["optimizacion"], entrada["sentido"], entrada["poblacion"],
+                      entrada["generaciones"], entrada["prob_mutacion"], entrada["semilla"])
+        opciones = {}
+    else:
+        funcion = hill_climbing
+        argumentos = (entrada["grafo"], entrada["inicio"], entrada["objetivo"], entrada["sentido"],
+                      entrada["laterales"] if variante["usa_laterales"] else 0,
+                      entrada["reinicios"] if variante["usa_reinicios"] else 0,
+                      entrada["iter_max"], entrada["semilla"])
+        opciones = {"nombre": variante["nombre"]}
+    resultado = funcion(*argumentos, **opciones)
+    resultado["memoria_kb"] = _medir_memoria_kb(lambda: funcion(*argumentos, **opciones))
+    return resultado
+
+
+def _medir_memoria_kb(ejecutar):
+    """Memoria máxima (KB) de una ejecución, medida aparte para no inflar el tiempo reportado."""
+    if tracemalloc.is_tracing():
+        return None
+    tracemalloc.start()
+    try:
+        ejecutar()
+        _, pico = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    return round(pico / 1024, 1)

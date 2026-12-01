@@ -167,12 +167,13 @@ def tabla_resumen(resultado):
             "Costo total": resultado.get("costo_total"),
             "Nodos expandidos": resultado.get("nodos_expandidos"),
             "Nodos descubiertos": resultado.get("nodos_descubiertos"),
-            "Frontera máxima (memoria)": resultado.get("frontera_max"),
+            "Frontera máxima": resultado.get("frontera_max"),
             "Mejor valor": resultado.get("mejor_valor"),
             "Evaluaciones": resultado.get("evaluaciones"),
             "Iteraciones / generaciones": resultado.get("iteraciones"),
             "Reinicios": resultado.get("reinicios_usados"),
             "Tiempo (ms)": resultado.get("tiempo_ms"),
+            "Memoria máxima (KB)": resultado.get("memoria_kb"),
             "Terminación": resultado.get("terminacion")}
     return pd.DataFrame([{k: v for k, v in fila.items() if v is not None}])
 
@@ -238,6 +239,7 @@ def _conclusion_rutas(resultados, experimento, criterio):
     lineas.append("Justificación: " + experimento.get("justificacion", "") + " "
                   + (f"La hipótesis se confirma: {recomendado} obtuvo el mejor resultado en el criterio."
                      if confirma else f"La hipótesis NO se confirma: {recomendado} no fue el mejor en este criterio."))
+    lineas.append(_garantias(exitosos, experimento))
     limites = ["solo se probó una instancia y un par inicio-objetivo",
                ("DFS y los empates dependen del orden de los vecinos en el archivo"
                 if any(r["algoritmo"] == "DFS" for r in resultados)
@@ -248,6 +250,34 @@ def _conclusion_rutas(resultados, experimento, criterio):
         limites.append("el desempeño de Greedy y A* depende de la calidad de h(n)")
     lineas.append("Limitaciones: " + "; ".join(limites) + ".")
     return "\n".join(lineas)
+
+
+def _garantias(exitosos, experimento):
+    """
+    Distingue encontrar una ruta válida de demostrar que es óptima (manual §9.3).
+    Solo se afirma optimalidad cuando el algoritmo la garantiza con estos datos.
+    """
+    optimas, validas = [], []
+    for r in exitosos:
+        nombre = r["algoritmo"]
+        if nombre == "UCS":
+            optimas.append("UCS (expande por menor g(n) y los costos son >= 0)")
+        elif nombre == "A*" and experimento.get("h_admisible"):
+            optimas.append("A* (h(n) admisible: nunca sobreestima)")
+        elif nombre == "BFS" and experimento.get("costos_iguales"):
+            optimas.append("BFS (todos los costos son iguales, así que menos aristas = menor costo)")
+        elif nombre == "BFS":
+            validas.append("BFS (garantiza la ruta con menos aristas, no la de menor costo)")
+        elif nombre == "A*":
+            validas.append("A* (h(n) sobreestima en algún nodo, no hay garantía)")
+        else:
+            validas.append(f"{nombre} (no garantiza el menor costo)")
+    partes = []
+    if optimas:
+        partes.append("costo óptimo garantizado por " + "; ".join(optimas))
+    if validas:
+        partes.append("solo ruta válida, sin prueba de optimalidad, en " + "; ".join(validas))
+    return "Garantía: " + (". También, ".join(partes) if partes else "ninguna ruta encontrada") + "."
 
 
 def _conclusion_optimizacion(resultados, experimento):

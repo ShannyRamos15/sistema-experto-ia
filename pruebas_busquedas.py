@@ -42,10 +42,13 @@ r_a, r_u, r_g = a_estrella(g, "A", "H", h), ucs(g, "A", "H"), greedy(g, "A", "H"
 revisar(r_a["costo_total"] == 8 and r_a["nodos_expandidos"] == 4, "A*: costo 8 con 4 expansiones")
 revisar(r_u["costo_total"] == 8 and r_u["nodos_expandidos"] == 7, "UCS: costo 8 con 7 expansiones (A* expande menos)")
 revisar(r_g["ruta"] == list("ACFH") and r_g["costo_total"] == 12, "Greedy: A-C-F-H, más rápido pero costo 12")
-revisar(list(r_a["pasos"][0].keys()) == ["Paso", "Extrae", "N(x)", "g(v)", "h(v)", "f(v)=g+h", "Frontera actual"],
-        "Tabla A* con columnas de clase: Paso | Extrae | N(x) | g(v) | h(v) | f(v)=g+h | Frontera actual")
-revisar(list(r_g["pasos"][0].keys()) == ["Paso", "Extrae", "N(x)", "h(v)", "Frontera actual"],
-        "Tabla Greedy con columnas de clase: Paso | Extrae | N(x) | h(v) | Frontera actual")
+revisar(list(r_a["pasos"][0].keys()) == ["Paso", "Extrae", "Padre", "N(x)", "g(v)", "h(v)", "f(v)=g+h",
+                                         "Actualización de padres", "Frontera actual"],
+        "Tabla A*: columnas de clase + Padre y Actualización de padres (manual §8.2)")
+revisar(list(r_g["pasos"][0].keys()) == ["Paso", "Extrae", "Padre", "N(x)", "h(v)", "Frontera actual"],
+        "Tabla Greedy: columnas de clase + Padre (manual §8.2)")
+revisar(r_a["pasos"][2]["Padre"] == "A" and "padre(E)=C" in r_a["pasos"][2]["Actualización de padres"],
+        "A*: el paso 2 extrae C (padre A) y registra padre(E)=C")
 
 # Ejemplo de los cuadernos de clase (Semana 7 Clase 2 Greedy y Semana 8 Clase 1 A*): S -> H
 a = cargar("15_grafo_clase_greedy_astar.json")

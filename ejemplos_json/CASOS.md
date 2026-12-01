@@ -4,7 +4,7 @@ Cada archivo dice qué prueba cubre y qué debe pasar. Los resultados de `analiz
 
 | Archivo | Prueba del manual | Inicio / objetivo sugeridos | Resultado esperado |
 | --- | --- | --- | --- |
-| 01_grafo_sin_costos.json | Grafo sin costos, no dirigido | A / H | Válido; BFS y DFS; UCS con costo 1 avisado |
+| 01_grafo_sin_costos.json | Grafo sin costos, no dirigido | A / H | Válido; con "Camino de menor costo" ejecuta BFS, UCS (costo 1 avisado) y DFS; BFS y UCS dan costo 3 |
 | 02_arbol_sin_costos.json | Árbol | A / G | Válido; se detecta árbol (7 nodos, 6 aristas) |
 | 03_grafo_ponderado.json | Grafo ponderado y grafo para Hill Climbing | A / H | Válido; UCS da A→C→E→H (costo 8) y BFS puede dar otra ruta con más costo |
 | 04_grafo_dirigido_ciclo.json | Grafo dirigido con ciclo | A / E | Válido; dirigido declarado; ciclo A→B→C→A sin bucle infinito |
@@ -14,6 +14,9 @@ Cada archivo dice qué prueba cubre y qué debe pasar. Los resultados de `analiz
 | 15_grafo_clase_greedy_astar.json | Ejemplo de clase Semana 7 (Greedy) y Semana 8 (A*), dirigido | S / H | Válido; Greedy orden S→B→E→H, ruta S→B→E→H (costo 11); A* orden S→B→D→A→H, ruta S→B→D→H (costo 9) |
 | 08_grafo_direccion_ambigua.json | Dirección ambigua | A / F | Ambiguo; se pregunta si es dirigido |
 | 14_grafo_hill_climbing.json | Grafo para Hill Climbing (maximizar) | A / H | Válido; HC simple se detiene en la meseta de C (C→D vale lo mismo); con laterales cruza a D y llega a H |
+| 16_arbol_ponderado_hill_climbing.json | Árbol no dirigido para Hill Climbing (maximizar) | A / G | Válido; árbol. HC simple se queda en el óptimo local C (valor 5); con laterales y reinicios llega a G (valor 7) |
+| 17_arbol_dirigido_hill_climbing.json | Árbol dirigido para Hill Climbing (maximizar) | A / G | Válido; árbol con raíz A. HC simple se queda en C (valor 5); con reinicios llega a G (valor 7) |
+| 18_grafo_manual_pares_heuristica.json | Ejemplo del manual §4.4 escrito como JSON (listas de pares [vecino, costo]) | S / H | Ambiguo; pregunta si es dirigido. Objetivo de h(n) = H (único h = 0). Dirigido: A* y UCS costo 9, Greedy costo 11 |
 | 09_optimizacion_ag.json | Optimización (opcional, AG) | — | Válido; 11 soluciones posibles |
 | 10_invalido_json_mal_formado.json | Archivo defectuoso | — | Inválido: falta una coma en la línea 4 |
 | 11_invalido_vecino_inexistente.json | Archivo defectuoso | — | Inválido: vecino Z no existe y costo "cinco" |

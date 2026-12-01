@@ -31,8 +31,8 @@ def reglas(plan):
 # ---------------- Preguntas dinámicas ----------------
 a = cargar("01_grafo_sin_costos.json")
 p = preguntas_pendientes(a, {})
-revisar(ids(p) == ["P2"] and p[0]["opciones"] == ["pocos_pasos", "explorar"],
-        "Grafo sin costos: solo pregunta la meta, sin 'menor costo' ni 'optimizar'")
+revisar(ids(p) == ["P2"] and p[0]["opciones"] == ["pocos_pasos", "costo_minimo", "explorar"],
+        "Grafo sin costos: pregunta la meta; ofrece 'menor costo' (UCS con costo 1) pero no 'optimizar'")
 p = preguntas_pendientes(a, {"meta": "pocos_pasos"})
 revisar(ids(p) == ["R1", "R1b"], "Ruta: pide inicio y objetivo, no maximizar/minimizar ni h(n)")
 revisar(preguntas_pendientes(a, {"meta": "pocos_pasos", "inicio": "A", "objetivo": "H"}) == [],
@@ -67,6 +67,12 @@ revisar(plan["listo"] and plan["experimento"]["regla"] == "E1" and plan["experim
 revisar({d["algoritmo"] for d in plan["descartados"]} == {"Greedy", "A*", "Hill Climbing", "Algoritmo genético"},
         "Descarta Greedy y A* (sin h), HC (sin pesos) y genético")
 revisar(plan["entrada"]["grafo"]["A"] == {"B": 1, "C": 1}, "La entrada trae el grafo normalizado")
+plan = inferir(cargar("01_grafo_sin_costos.json"), {"meta": "costo_minimo", "inicio": "A", "objetivo": "H",
+                                                    "cargar_heuristica": False})
+revisar(plan["listo"] and plan["experimento"]["regla"] == "E1" and plan["experimento"]["ejecutar"] == ["BFS", "UCS", "DFS"]
+        and any("costo 1" in x for x in plan["avisos"]),
+        "Sin costos + menor costo -> E1 con UCS (costo 1 avisado) como contraste")
+revisar("memoria_kb" in plan["experimento"]["metricas"], "Las métricas del experimento incluyen la memoria")
 
 plan = inferir(cargar("03_grafo_ponderado.json"), {"meta": "costo_minimo", "inicio": "A", "objetivo": "H", "cargar_heuristica": False})
 revisar(plan["experimento"]["regla"] == "E2" and plan["experimento"]["ejecutar"] == ["UCS", "BFS", "DFS"],
@@ -92,6 +98,7 @@ revisar(plan["listo"] and plan["experimento"]["regla"] == "E3" and plan["entrada
         "Laberinto con 4 movimientos -> Manhattan y E3 (acepta '0,0' y '(4, 5)')")
 plan = inferir(a, {"meta": "costo_minimo", "inicio": (0, 0), "objetivo": (4, 5), "movimientos": 8, "costo_movimiento": 1})
 revisar(plan["experimento"]["regla"] == "E1" and "Greedy" not in plan["compatibles"]
+        and plan["experimento"]["ejecutar"] == ["BFS", "UCS", "DFS"]
         and (1, 1) in plan["entrada"]["grafo"][(0, 0)],
         "Laberinto con 8 movimientos -> sin Manhattan; costos iguales -> E1")
 plan = inferir(a, {"meta": "pocos_pasos", "inicio": (0, 2), "objetivo": (4, 5)})
@@ -104,6 +111,10 @@ plan = inferir(a, {"meta": "optimizar", "sentido": "max", "inicio": "A", "objeti
                    "laterales": 3, "reinicios": 50, "iter_max": 100, "semilla": 7})
 revisar(plan["experimento"]["regla"] == "E6" and plan["experimento"]["ejecutar"] == ["HC con laterales y reinicios", "HC simple"]
         and plan["entrada"]["laterales"] == 3, "Optimizar en grafo ponderado -> E6: HC con laterales y reinicios vs HC simple")
+for arbol in ("16_arbol_ponderado_hill_climbing.json", "17_arbol_dirigido_hill_climbing.json"):
+    plan = inferir(cargar(arbol), {"meta": "optimizar", "sentido": "max", "inicio": "A", "objetivo": "G",
+                                   "laterales": 3, "reinicios": 50, "iter_max": 100, "semilla": 7})
+    revisar(plan["listo"] and plan["experimento"]["regla"] == "E6", f"Árbol ponderado ({arbol[:2]}) -> E6 Hill Climbing")
 plan = inferir(a, {"meta": "optimizar", "sentido": "max", "inicio": "A", "objetivo": "H", "laterales": -1})
 revisar(not plan["listo"] and "laterales" in plan["pedir_datos"][0], "Laterales negativos -> pide corregir")
 plan = inferir(a, {"meta": "pocos_pasos", "inicio": "A", "objetivo": "A"})
