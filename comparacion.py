@@ -73,12 +73,18 @@ def _dibujar_grafo(resultado, entrada):
     for n in G.nodes:
         colores.append(COLOR_EXPANDIDO if n in turno else "white")
         bordes.append(COLOR_INICIO if n == inicio else COLOR_OBJETIVO if n == objetivo else "black")
-    etiquetas = {n: f"{_txt(n)}\nturno {turno[n]}" if n in turno else _txt(n) for n in G.nodes}
+    h = entrada.get("heuristica") or {}
+    def _etiqueta(n):
+        # Como en los cuadernos de clase: h(n) en cada nodo cuando hay heurística
+        partes = [_txt(n)] + ([f"h={h[n]}"] if n in h else []) + ([f"turno {turno[n]}"] if n in turno else [])
+        return "\n".join(partes)
+    etiquetas = {n: _etiqueta(n) for n in G.nodes}
     ruta = resultado.get("ruta") or []
     aristas_ruta = list(zip(ruta[:-1], ruta[1:]))
 
     fig, ax = plt.subplots(figsize=(8, 5.5))
-    flechas = {"arrows": True, "arrowsize": 15} if dirigido else {"arrows": False}
+    # node_size igual al de los nodos para que las puntas de flecha no queden escondidas debajo
+    flechas = ({"arrows": True, "arrowsize": 18, "node_size": 1500} if dirigido else {"arrows": False})
     nx.draw_networkx_edges(G, pos, ax=ax, edge_color="gray", width=1.2, **flechas)
     nx.draw_networkx_nodes(G, pos, ax=ax, node_size=1500, node_color=colores, edgecolors=bordes, linewidths=2.5)
     nx.draw_networkx_labels(G, pos, ax=ax, labels=etiquetas, font_size=8)

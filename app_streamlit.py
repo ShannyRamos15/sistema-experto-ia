@@ -25,6 +25,7 @@ matplotlib.use("Agg")  # dibujar sin ventana (necesario en servidor)
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 from analisis import analizar_json, aplicar_direccion, agregar_heuristica
 from motor import preguntas_pendientes, inferir, METAS
@@ -300,6 +301,8 @@ div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div > div > div .pro
 [data-testid="stDataFrame"] { border:1px solid var(--borde); border-radius:10px; overflow:hidden; }
 [data-testid="stRadio"] label { padding:4px 0; }
 .paso-movil { display:none; }
+[data-testid="stRadio"] div[role="radiogroup"][aria-orientation] { gap:6px 14px; flex-wrap:wrap; }
+iframe[height="0"] { display:none; }
 .pie { color:var(--suave); font-size:.78rem; line-height:1.5; }
 
 @media (max-width: 760px) {
@@ -507,7 +510,7 @@ def panel_preguntas(ses):
         st.markdown("<span class='insignia ok'><span class='punto-color'></span>Preguntas completas</span>",
                     unsafe_allow_html=True)
         c1, c2, _ = st.columns([1, 1, 1.2])
-        if c1.button("Deshacer última respuesta", width="stretch", icon=":material/undo:"):
+        if c1.button("Deshacer", width="stretch", icon=":material/undo:", help="Quita la última respuesta"):
             st.session_state.ses = deshacer_ultima(ses)
             st.rerun()
         if c2.button("Cambiar todas", width="stretch", icon=":material/edit:"):
@@ -520,10 +523,12 @@ def panel_preguntas(ses):
     numero = len(r) + 1
     restantes = len(ses["preguntas"]) - 1
     with st.container(border=True):
-        quedan = ("última por ahora" if restantes == 0 else
-                  f"quedan {restantes} más" if restantes > 1 else "queda 1 más")
+        # El motor genera preguntas según cada respuesta, así que solo se avisa cuando ya se sabe cuántas faltan
+        quedan = ("" if restantes == 0 else
+                  f"<span class='insignia ac'>quedan {restantes} más</span>" if restantes > 1
+                  else "<span class='insignia ac'>queda 1 más</span>")
         st.markdown(f"<div class='progreso'><span class='etiqueta'>Pregunta {numero} · {_e(p['id'])}</span>"
-                    f"<span class='insignia ac'>{quedan}</span></div>"
+                    f"{quedan}</div>"
                     f"<div class='pregunta-titulo'>{_e(p['texto'])}</div>"
                     + (f"<div class='pregunta-ayuda'>{_e(p['ayuda'])}</div>" if p.get("ayuda") else ""),
                     unsafe_allow_html=True)
@@ -565,8 +570,11 @@ def widget_pregunta(p, clave):
         indice = None
         if p.get("valor_sugerido") in p["opciones"]:
             indice = p["opciones"].index(p["valor_sugerido"])
-        if len(etiquetas) <= 6:
-            elegida = st.radio("Respuesta", etiquetas, index=indice, key=clave, label_visibility="collapsed")
+        cortas = all(len(str(x)) <= 8 for x in etiquetas)
+        if len(etiquetas) <= 6 or (cortas and len(etiquetas) <= 16):
+            # Nodos o celdas cortas: botones en una fila (un clic) en lugar de una lista desplegable
+            elegida = st.radio("Respuesta", etiquetas, index=indice, key=clave, label_visibility="collapsed",
+                               horizontal=cortas)
         else:
             elegida = st.selectbox("Respuesta", etiquetas, index=indice, key=clave,
                                    placeholder="Elige una opción…", label_visibility="collapsed")
@@ -678,7 +686,12 @@ NOTA_CLASE = {
 
 def panel_resultados(ses):
     resultados, plan = ses["resultados"], ses["plan"]
+    st.markdown("<div id='resultados'></div>", unsafe_allow_html=True)
     seccion(5, "Resultados y comparación")
+    if st.session_state.pop("ir_a_resultados", False):
+        # Lleva la vista a los resultados después de ejecutar (si no, quedan fuera de la pantalla)
+        components.html("<script>const d = window.parent.document; const r = d.getElementById('resultados');"
+                        "if (r) { r.scrollIntoView({behavior: 'smooth', block: 'start'}); }</script>", height=0)
     plt.close("all")  # libera las figuras de la ejecución anterior
     pestanas = st.tabs([r["algoritmo"] for r in resultados] + ["Comparación"])
     for pestana, r in zip(pestanas, resultados):
@@ -767,6 +780,7 @@ def main():
             panel_motor(ses)
             if ses["resultados"]:
                 if st.session_state.pop("aviso_ejecucion", False):
+                    st.session_state.ir_a_resultados = True
                     st.rerun()  # redibuja la barra de avance con los pasos 5 y 6 completos
                 panel_resultados(ses)
     except Exception as e:  # nunca cerrar la sesión por un error
