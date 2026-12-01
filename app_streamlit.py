@@ -171,7 +171,15 @@ CSS = """
 }
 html, body, [class*="css"], .stMarkdown, button, input, textarea, select { font-family: 'Inter', system-ui, sans-serif; }
 .block-container { padding-top: 1.6rem; padding-bottom: 4rem; max-width: 1080px; }
-header[data-testid="stHeader"] { background: transparent; }
+.traza { max-height: 520px; overflow: auto; border: 1px solid var(--borde); background: var(--sup); border-radius: 10px; margin: 4px 0 8px; }
+.traza table { border-collapse: collapse; width: 100%; font-size: .82rem; margin: 0 !important; }
+.traza th { position: sticky; top: 0; background: var(--fondo); color: var(--texto2); text-align: left; font-weight: 600;
+  z-index: 1; white-space: nowrap; }
+.traza th, .traza td { padding: 5px 8px !important; line-height: 1.35; border: 0; border-bottom: 1px solid var(--borde);
+  vertical-align: top; overflow-wrap: break-word; word-break: normal; }
+.traza td { white-space: normal; min-width: 70px; max-width: 240px; }
+.traza td:first-child { min-width: 32px; }
+header[data-testid="stHeader"] { background: var(--fondo); box-shadow: 0 1px 0 var(--borde); }
 h1, h2, h3, h4 { letter-spacing: -0.01em; color: var(--tinta); }
 code, .mono { font-family: var(--mono) !important; }
 
@@ -632,13 +640,16 @@ def elegir_contraste(exp):
         return
     elegidos = st.multiselect(
         f"Algoritmos de contraste (el recomendado, {exp['recomendado']}, siempre se ejecuta)",
-        opciones, default=[a for a in exp["contraste"] if a in opciones],
+        opciones, default=[a for a in exp["contraste_motor"] if a in opciones],
         key=f"contraste_{st.session_state.version}_{exp['regla']}",
         help="Solo aparecen los algoritmos compatibles con estos datos. Las reglas proponen un contraste; puedes cambiarlo.")
-    # Se conserva el orden de las opciones para que la comparación sea estable
-    exp["contraste"] = [a for a in opciones if a in elegidos]
+    if set(elegidos) == set(exp["contraste_motor"]):
+        exp["contraste"] = list(exp["contraste_motor"])   # sin cambios: el orden que propusieron las reglas
+    else:
+        exp["contraste"] = [a for a in opciones if a in elegidos]
     exp["ejecutar"] = [exp["recomendado"]] + exp["contraste"]
-    if exp["contraste"] != exp["contraste_motor"]:
+    # Se compara como conjunto: el orden en que se muestran no cuenta como cambio
+    if set(exp["contraste"]) != set(exp["contraste_motor"]):
         st.caption("Cambiaste el contraste que propusieron las reglas ("
                    + (", ".join(exp["contraste_motor"]) or "ninguno") + "). La hipótesis original puede no aplicar a todos.")
 
@@ -710,13 +721,26 @@ def kpis_html(r):
 
 
 NOTA_CLASE = {
-    "Greedy": "Semana 7 · frontera <code>(h(n), nodo)</code>: sale el menor h(n). Los costos no se usan para decidir.",
-    "A*": "Semana 8 · frontera <code>(f(n), h(n), nodo)</code>: sale el menor <code>f(n) = g(n) + h(n)</code>; "
+    "Greedy": "Búsqueda heurística · frontera <code>(h(n), nodo)</code>: sale el menor h(n). Los costos no se usan para decidir.",
+    "A*": "Búsqueda heurística · frontera <code>(f(n), h(n), nodo)</code>: sale el menor <code>f(n) = g(n) + h(n)</code>; "
           "si empata, el menor h(n). Termina cuando el objetivo es <b>extraído</b> de la frontera.",
-    "UCS": "Semana 6 · cola de prioridad por <code>g(n)</code>, el costo acumulado desde el inicio.",
-    "BFS": "Semana 6 · fila FIFO: explora por niveles.",
-    "DFS": "Semana 6 · pila LIFO: profundiza primero por una rama.",
+    "UCS": "Búsqueda no informada · cola de prioridad por <code>g(n)</code>, el costo acumulado desde el inicio.",
+    "BFS": "Búsqueda no informada · fila FIFO: explora por niveles.",
+    "DFS": "Búsqueda no informada · pila LIFO: profundiza primero por una rama.",
 }
+
+
+def tabla_traza_html(pasos):
+    """
+    Tabla de iteraciones en HTML: el texto largo se parte en líneas en lugar de cortarse
+    (por ejemplo "g(C)=4, D: cand.7, conserva 5"). Desplaza en horizontal en celular y
+    en vertical si hay muchos pasos; el encabezado queda fijo.
+    """
+    df = pd.DataFrame(pasos).astype(str)
+    encabezado = "".join(f"<th>{_e(c)}</th>" for c in df.columns)
+    filas = "".join("<tr>" + "".join(f"<td>{_e(v)}</td>" for v in fila) + "</tr>" for fila in df.itertuples(index=False))
+    return (f"<div class='traza'><table><thead><tr>{encabezado}</tr></thead>"
+            f"<tbody>{filas}</tbody></table></div>")
 
 
 def panel_resultados(ses):
@@ -732,7 +756,17 @@ def panel_resultados(ses):
     for pestana, r in zip(pestanas, resultados):
         with pestana:
             st.markdown(kpis_html(r), unsafe_allow_html=True)
-            if r.get("ruta"):
+            if r.get("ruta") and r.get("intento_mejor"):
+                # Hill Climbing: la mejor ruta puede venir de un reinicio, no del inicio elegido
+                if r["intento_mejor"] > 1:
+                    titulo = (f"Mejor recorrido · intento {r['intento_mejor']}, tras un reinicio aleatorio "
+                              f"desde {_txt(r['ruta'][0])} (el inicio elegido fue {_txt(r['config']['inicio'])})")
+                else:
+                    titulo = "Mejor recorrido · desde el inicio elegido"
+                if not r["exito"]:
+                    titulo += " · no llegó al objetivo"
+                cuerpo = camino_html(r["ruta"], es_ruta=True)
+            elif r.get("ruta"):
                 titulo = "Ruta encontrada" if r["exito"] else "Recorrido (no llegó al objetivo)"
                 cuerpo = camino_html(r["ruta"], es_ruta=True)
             elif r.get("mejor_estado") is not None:
@@ -764,7 +798,7 @@ def panel_resultados(ses):
                 es_clase = r["algoritmo"] in ("Greedy", "A*")
                 titulo_tabla = ("Tabla de iteraciones · Paso | Extrae | N(x) | …" if es_clase else "Traza paso a paso")
                 with st.expander(titulo_tabla, expanded=es_clase):
-                    st.dataframe(pd.DataFrame(r["pasos"]).astype(str), hide_index=True, width="stretch")
+                    st.markdown(tabla_traza_html(r["pasos"]), unsafe_allow_html=True)
             with st.expander("Gráfica", expanded=True):
                 st.pyplot(dibujar(r, plan["entrada"]), width="stretch")
                 if r.get("historial_valor") is not None and r["algoritmo"] != "Algoritmo genético":

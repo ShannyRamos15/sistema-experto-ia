@@ -80,4 +80,11 @@ plt.close("all")
 grafica_convergencia(ag)
 plt.close("all")
 
+from analisis import analizar_json as _an, cargar_archivo as _ca
+_g = _an(_ca(os.path.join(CARPETA, "16_arbol_ponderado_hill_climbing.json")))["problema"]["grafo"]
+_r = hill_climbing(_g, "A", "G", "max", 3, 50, 100, 7, nombre="HC con laterales y reinicios")
+revisar(_r["ruta"][0] != "A" and _r["intento_mejor"] > 1 and "tras reinicio desde" in _r["mensaje"],
+        "HC: si la mejor ruta viene de un reinicio, se dice el intento y desde dónde partió")
+_r = hill_climbing(_g, "A", "G", "max", 0, 0, 100, 7)
+revisar(_r["intento_mejor"] == 1 and _r["ruta"][0] == "A", "HC simple: la ruta parte del inicio elegido")
 print("\nTodas las pruebas pasaron" if fallas == 0 else f"\n{fallas} prueba(s) fallaron")

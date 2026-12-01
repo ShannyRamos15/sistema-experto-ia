@@ -76,28 +76,28 @@ def _dibujar_grafo(resultado, entrada):
     h = entrada.get("heuristica") or {}
     def _etiqueta(n):
         # Como en los cuadernos de clase: h(n) en cada nodo cuando hay heurística
-        partes = [_txt(n)] + ([f"h={h[n]}"] if n in h else []) + ([f"turno {turno[n]}"] if n in turno else [])
+        partes = [_txt(n)] + ([f"h={h[n]}"] if n in h else []) + ([f"#{turno[n]}"] if n in turno else [])
         return "\n".join(partes)
     etiquetas = {n: _etiqueta(n) for n in G.nodes}
     ruta = resultado.get("ruta") or []
     aristas_ruta = list(zip(ruta[:-1], ruta[1:]))
 
-    fig, ax = plt.subplots(figsize=(8, 5.5))
+    fig, ax = plt.subplots(figsize=(6.6, 4.8))
     # node_size igual al de los nodos para que las puntas de flecha no queden escondidas debajo
-    flechas = ({"arrows": True, "arrowsize": 18, "node_size": 1500} if dirigido else {"arrows": False})
+    flechas = ({"arrows": True, "arrowsize": 18, "node_size": 2300} if dirigido else {"arrows": False})
     nx.draw_networkx_edges(G, pos, ax=ax, edge_color="gray", width=1.2, **flechas)
-    nx.draw_networkx_nodes(G, pos, ax=ax, node_size=1500, node_color=colores, edgecolors=bordes, linewidths=2.5)
-    nx.draw_networkx_labels(G, pos, ax=ax, labels=etiquetas, font_size=8)
+    nx.draw_networkx_nodes(G, pos, ax=ax, node_size=2300, node_color=colores, edgecolors=bordes, linewidths=2.5)
+    nx.draw_networkx_labels(G, pos, ax=ax, labels=etiquetas, font_size=11)
     if aristas_ruta:
         nx.draw_networkx_edges(G, pos, ax=ax, edgelist=aristas_ruta, edge_color=COLOR_RUTA, width=4, **flechas)
     if any(c != 1 for vs in grafo.values() for c in vs.values()):
-        nx.draw_networkx_edge_labels(G, pos, ax=ax, font_size=8,
+        nx.draw_networkx_edge_labels(G, pos, ax=ax, font_size=10,
                                      edge_labels={(a, b): d["peso"] for a, b, d in G.edges(data=True)})
-    ax.set_title(_titulo(resultado), fontsize=10)
-    ax.text(0.01, 0.01, "Borde verde = inicio · borde rojo = objetivo · relleno = expandido · rojo = ruta",
-            transform=ax.transAxes, fontsize=7, color="dimgray")
+    ax.set_title(_titulo(resultado), fontsize=11)
     ax.axis("off")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0.05, 1, 1))   # deja una franja abajo para la leyenda, fuera del grafo
+    fig.text(0.01, 0.015, "Borde verde = inicio · borde rojo = objetivo · relleno = expandido · "
+             "#n = turno de expansión · rojo = ruta", fontsize=8, color="dimgray")
     return fig
 
 

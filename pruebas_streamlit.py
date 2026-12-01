@@ -105,4 +105,30 @@ assert not at.exception, at.exception
 res = {r["algoritmo"]: r for r in at.session_state.ses["resultados"]}
 assert res["A*"]["ruta"] == list("SBDH") and res["UCS"]["costo_total"] == 9 and res["Greedy"]["costo_total"] == 11
 print("ok  listas de pares del manual §4.4 (A* y UCS costo 9, Greedy costo 11)")
+# 8) Sin tocar el contraste no aparece el aviso de cambio (01, menor costo); al quitar uno, sí
+def aviso_contraste(at):
+    return any("Cambiaste el contraste" in c.value for c in at.caption)
+at = cargar(abrir(), "01_grafo_sin_costos.json")
+siguiente(at, "Camino de menor costo")
+siguiente(at, "A")
+siguiente(at, "H")
+siguiente(at, "No, usar solo técnicas compatibles")
+assert at.multiselect and set(at.multiselect[0].value) == {"UCS", "DFS"}, "contraste propuesto UCS y DFS"
+assert not aviso_contraste(at), "aviso falso de contraste"
+next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
+assert not at.exception and not aviso_contraste(at), "aviso falso después de ejecutar"
+assert [r["algoritmo"] for r in at.session_state.ses["resultados"]] == ["BFS", "UCS", "DFS"]
+at.multiselect[0].set_value(["UCS"]).run()
+assert aviso_contraste(at), "debe avisar al quitar DFS"
+print("ok  aviso de contraste solo cuando el usuario lo cambia")
+
+# 9) Tabla de iteraciones sin texto cortado: se dibuja como tabla HTML con el texto completo
+at = cargar(abrir(), "15_grafo_clase_greedy_astar.json")
+siguiente(at, "Evaluar heurísticas")
+siguiente(at, "S")
+siguiente(at, "H")
+next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
+assert any("D: cand.7, conserva 5" in m.value and "class='traza'" in m.value for m in at.markdown), "texto completo en la traza de A*"
+assert "Semana" not in texto(at), "sin referencias a 'Semana N'"
+print("ok  traza de A* completa y sin 'Semana N'")
 print("Todas las pruebas pasaron")

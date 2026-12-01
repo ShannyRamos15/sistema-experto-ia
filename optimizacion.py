@@ -146,10 +146,16 @@ def hill_climbing(grafo, inicio, objetivo, sentido="max", laterales=0, reinicios
             valor = -math.inf if sentido == "max" else math.inf
         return (llego, valor if sentido == "max" else -valor)
     mejor = max(intentos, key=clave)
+    intento_mejor = intentos.index(mejor) + 1   # 1 = desde el inicio elegido; > 1 = tras un reinicio
     config = {"inicio": inicio, "objetivo": objetivo, "sentido": sentido, "laterales": laterales,
               "reinicios": reinicios, "iter_max": iter_max, "semilla": semilla}
-    return _resultado_hc(nombre, mejor[0], orden, mejor[1], mejor[2], evaluaciones, iteraciones_totales,
-                         reinicios_usados, historial, terminacion, reloj, config, pasos=pasos)
+    resultado = _resultado_hc(nombre, mejor[0], orden, mejor[1], mejor[2], evaluaciones, iteraciones_totales,
+                              reinicios_usados, historial, terminacion, reloj, config, pasos=pasos)
+    resultado["intento_mejor"] = intento_mejor
+    if intento_mejor > 1 and mejor[0]:
+        resultado["mensaje"] = resultado["mensaje"].replace(
+            "Mejor recorrido: ", f"Mejor recorrido (intento {intento_mejor}, tras reinicio desde {_txt(mejor[0][0])}): ", 1)
+    return resultado
 
 
 def _mejor_conocido(intentos, valor_nuevo, es_mejor):
