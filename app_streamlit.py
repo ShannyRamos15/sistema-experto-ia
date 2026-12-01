@@ -445,7 +445,7 @@ def texto_algoritmo(r):
         titulo, ruta = "Mejor solución", f"x = {r['mejor_estado']} (valor {r.get('mejor_valor')})"
     else:
         titulo, ruta = "Resultado", "Sin camino"
-    etiqueta_orden = ("Orden de búsqueda (nodos expandidos)" if r.get("tipo_orden") == "expandidos"
+    etiqueta_orden = ("Orden de procesamiento (nodos extraídos de la frontera)" if r.get("tipo_orden") == "expandidos"
                       else f"Orden ({r.get('tipo_orden', 'estados visitados')})")
     orden = " → ".join(_txt(n) for n in (r.get("orden") or [])) or "—"
     return titulo, ruta, etiqueta_orden, orden
@@ -471,8 +471,17 @@ def panel_resultados(ses):
                 st.pyplot(grafica_convergencia(r), width="stretch")
             st.markdown("**Métricas**")
             st.dataframe(tabla_resumen(r).astype(str), hide_index=True, width="stretch")
+            if r["algoritmo"] == "A*" and r.get("g_final"):
+                st.markdown("**g(n) final (mejor costo acumulado conocido):** "
+                            + ", ".join(f"g({n}) = {c}" for n, c in r["g_final"].items()))
+            if r["algoritmo"] in ("Greedy", "A*"):
+                st.caption("Frontera de clase: " + ("(h(n), nodo) → sale el menor h(n)." if r["algoritmo"] == "Greedy"
+                           else "(f(n), h(n), nodo) → sale el menor f(n) = g(n) + h(n); si empata, el menor h(n).")
+                           + " El algoritmo termina cuando el objetivo es EXTRAÍDO de la frontera.")
             if r.get("pasos"):
-                with st.expander("Traza paso a paso"):
+                titulo_tabla = ("Tabla de iteraciones (Paso | Extrae | N(x) | …)" if r["algoritmo"] in ("Greedy", "A*")
+                                else "Traza paso a paso")
+                with st.expander(titulo_tabla, expanded=r["algoritmo"] in ("Greedy", "A*")):
                     st.dataframe(pd.DataFrame(r["pasos"]).astype(str), hide_index=True, width="stretch")
     with pestanas[-1]:
         comp = comparar(resultados, plan["experimento"])

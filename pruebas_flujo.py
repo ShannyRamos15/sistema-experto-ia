@@ -25,6 +25,9 @@ CASOS = [
     ("08_grafo_direccion_ambigua.json", {"dirigido": True, "meta": "pocos_pasos", "inicio": "A", "objetivo": "F"},
      ["BFS", "DFS"], None),
     ("09_optimizacion_ag.json", {"sentido": "max"}, ["Algoritmo genético"], "Algoritmo genético"),
+    ("15_grafo_clase_greedy_astar.json", {"meta": "heuristicas", "inicio": "S", "objetivo": "H"}, ["Greedy", "A*"], "A*"),
+    ("15_grafo_clase_greedy_astar.json", {"meta": "costo_minimo", "inicio": "S", "objetivo": "H"},
+     ["A*", "UCS", "Greedy"], "A*"),
     ("14_grafo_hill_climbing.json", {"meta": "optimizar", "sentido": "max", "inicio": "A", "objetivo": "H"},
      ["HC con laterales y reinicios", "HC simple"], "HC con laterales y reinicios"),
 ]

@@ -101,8 +101,8 @@ FICHAS = {
     "BFS": "Cola FIFO. Garantiza la ruta con menos pasos.",
     "DFS": "Pila LIFO. Encuentra una ruta, no necesariamente la más corta.",
     "UCS": "Cola de prioridad por g(n). Garantiza el menor costo con costos >= 0.",
-    "Greedy": "Cola de prioridad por h(n). Rápido, sin garantía de menor costo.",
-    "A*": "Cola de prioridad por f(n) = g(n) + h(n). Óptimo si h(n) no sobreestima.",
+    "Greedy": "Cola de prioridad (h(n), nodo): extrae el menor h(n) (Semana 7). Rápido, sin garantía de menor costo.",
+    "A*": "Cola de prioridad (f(n), h(n), nodo): menor f(n) = g(n) + h(n); si empata, menor h(n) (Semana 8). Óptimo si h(n) no sobreestima.",
     "Hill Climbing": "Búsqueda local por el mejor vecino. Puede quedar en un óptimo local.",
     "Algoritmo genético": "Población con selección, cruza y mutación. Sin garantía de óptimo.",
 }

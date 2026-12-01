@@ -65,4 +65,16 @@ assert etiquetas == ["🔹 Greedy", "🔹 A*", "📊 Comparación"], etiquetas
 todo = texto(at) + " ".join(s.value for s in at.success)
 assert "A → C → F → H" in todo and "A → C → E → H" in todo, "rutas esperadas de Greedy y A*"
 print("ok  flujo completo 07 (Greedy A→C→F→H, A* A→C→E→H)")
+
+# 5) Ejemplo de clase (Semana 7 y 8): S -> H con Greedy vs A*
+at = cargar(abrir(), "15_grafo_clase_greedy_astar.json")
+siguiente(at, "Evaluar heurísticas")
+siguiente(at, "S")
+siguiente(at, "H")
+next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
+assert not at.exception, at.exception
+todo = texto(at) + " ".join(s.value for s in at.success)
+assert "S → B → E → H" in todo and "S → B → D → H" in todo, "rutas de clase Greedy y A*"
+assert "S → B → D → A → H" in todo, "orden de procesamiento de A* de la clase"
+print("ok  ejemplo de clase 15 (Greedy S→B→E→H costo 11, A* S→B→D→H costo 9)")
 print("Todas las pruebas pasaron")

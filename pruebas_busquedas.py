@@ -42,7 +42,26 @@ r_a, r_u, r_g = a_estrella(g, "A", "H", h), ucs(g, "A", "H"), greedy(g, "A", "H"
 revisar(r_a["costo_total"] == 8 and r_a["nodos_expandidos"] == 4, "A*: costo 8 con 4 expansiones")
 revisar(r_u["costo_total"] == 8 and r_u["nodos_expandidos"] == 7, "UCS: costo 8 con 7 expansiones (A* expande menos)")
 revisar(r_g["ruta"] == list("ACFH") and r_g["costo_total"] == 12, "Greedy: A-C-F-H, más rápido pero costo 12")
-revisar("g(n)" in r_a["pasos"][0] and "f(n)" in r_a["pasos"][0], "Traza A* con columnas g(n), h(n), f(n)")
+revisar(list(r_a["pasos"][0].keys()) == ["Paso", "Extrae", "N(x)", "g(v)", "h(v)", "f(v)=g+h", "Frontera actual"],
+        "Tabla A* con columnas de clase: Paso | Extrae | N(x) | g(v) | h(v) | f(v)=g+h | Frontera actual")
+revisar(list(r_g["pasos"][0].keys()) == ["Paso", "Extrae", "N(x)", "h(v)", "Frontera actual"],
+        "Tabla Greedy con columnas de clase: Paso | Extrae | N(x) | h(v) | Frontera actual")
+
+# Ejemplo de los cuadernos de clase (Semana 7 Clase 2 Greedy y Semana 8 Clase 1 A*): S -> H
+a = cargar("15_grafo_clase_greedy_astar.json")
+g, h = a["problema"]["grafo"], a["problema"]["heuristica"]
+r_g, r_a = greedy(g, "S", "H", h), a_estrella(g, "S", "H", h)
+revisar(r_g["orden"] == list("SBEH") and r_g["ruta"] == list("SBEH") and r_g["costo_total"] == 11,
+        "Greedy (Semana 7): orden S→B→E→H, ruta S→B→E→H, costo 11")
+revisar([f["Frontera actual"] for f in r_g["pasos"]] == ["[S(7)]", "[B(4), A(6)]", "[E(1), D(3), A(6)]",
+                                                         "[H(0), D(3), A(6)]", "TERMINAR"],
+        "Greedy: frontera igual a la tabla de clase")
+revisar(r_a["orden"] == list("SBDAH") and r_a["ruta"] == list("SBDH") and r_a["costo_total"] == 9,
+        "A* (Semana 8): orden S→B→D→A→H, ruta S→B→D→H, costo 9")
+revisar(r_a["pasos"][1]["Frontera actual"] == "[B(f=8), A(f=8)]",
+        "A*: empate f(A)=f(B)=8 se resuelve con menor h(n) -> sale B")
+revisar("D: cand.7, conserva 5" in r_a["pasos"][4]["g(v)"], "A*: D conserva su mejor g (5 < 7)")
+revisar(r_a["g_final"]["H"] == 9, "A*: g(H) = 9 coincide con el costo real")
 revisar(greedy(g, "A", "H")["exito"] is False and "error" in greedy(g, "A", "H")["terminacion"],
         "Greedy sin heurística: error claro, no se cae")
 

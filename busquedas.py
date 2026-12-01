@@ -15,15 +15,17 @@ Todos los algoritmos tienen la misma firma y devuelven el mismo diccionario
 grafo = grafo normalizado {nodo: {vecino: costo}} que entrega analizar_json()/inferir().
 Funciona igual con grafos y con laberintos (nodos (fila, columna)).
 
-Convenciones de clase (Semana 6):
-  - BFS usa una fila FIFO, DFS una pila LIFO, UCS/Greedy/A* una cola de prioridad.
-  - BFS y DFS marcan un nodo como visitado AL ENTRAR a la frontera.
-  - UCS, Greedy y A* lo marcan al SALIR (expandirlo), porque un costo puede mejorar después.
+Convenciones de clase:
+  - Semana 6: BFS usa una fila FIFO, DFS una pila LIFO, UCS una cola de prioridad por g(n).
+    BFS y DFS marcan un nodo como visitado AL ENTRAR a la frontera; UCS lo marca al SALIR.
+    En UCS, si hay empate, sale el que entró primero.
+  - Semana 7: Greedy usa heapq con (h(n), nodo) y marca visitados AL DESCUBRIR (como el cuaderno).
+  - Semana 8: A* usa heapq con (f(n), h(n), nodo): menor f; si empata, menor h. Usa 'procesados'.
   - Los vecinos se revisan en el orden del archivo. DFS los mete a la pila al revés
     para que salgan en ese mismo orden.
-  - Empates en la cola de prioridad: sale el que entró primero.
 """
 
+import heapq
 import time
 from collections import deque
 
@@ -319,14 +321,132 @@ def ucs(grafo, inicio, objetivo, heuristica=None):
     return _busqueda_prioridad("UCS", grafo, inicio, objetivo, None, "ucs")
 
 
+# ----------------------------------------------------------------------------
+# Greedy Best-First Search (Semana 7, Clase 2): prioridad = h(n)
+# Misma estructura que el cuaderno Semana_7_Clase_2_Greedy.ipynb:
+#   frontera = heapq con pares (h(n), nodo); visitados se marca AL DESCUBRIR;
+#   padre se guarda al descubrir y no cambia; tabla Paso | Extrae | N(x) | h(v) | Frontera actual.
+# Los costos de las aristas NO se usan para decidir; solo para el costo real de la ruta al final.
+# ----------------------------------------------------------------------------
 def greedy(grafo, inicio, objetivo, heuristica=None):
-    """Greedy Best-First Search: expande siempre el menor h(n)."""
-    return _busqueda_prioridad("Greedy", grafo, inicio, objetivo, heuristica, "greedy")
+    """Greedy Best-First Search: extrae siempre el nodo con menor h(n)."""
+    nombre, criterio = "Greedy", "Cola de prioridad por h(n): (h(n), nodo)"
+    reloj = time.perf_counter()
+    error = _validar(grafo, inicio, objetivo, heuristica, True, nombre)
+    if error:
+        return _error(nombre, grafo, inicio, objetivo, error, criterio)
+
+    def mostrar_frontera(frontera):
+        # Igual que en clase: B(4), A(6) ordenada de menor a mayor h(n)
+        return "[" + ", ".join(f"{_txt(nodo)}({_num(h)})" for h, nodo in sorted(frontera)) + "]"
+
+    frontera = [(heuristica[inicio], inicio)]
+    heapq.heapify(frontera)
+    visitados = {inicio}            # evita repetir nodos (se marca al descubrir)
+    padre = {inicio: None}          # sirve para reconstruir la ruta
+    orden_procesamiento = []        # columna "Extrae"
+    historial = [{"Paso": 0, "Extrae": "—", "N(x)": "—", "h(v)": "—",
+                  "Frontera actual": mostrar_frontera(frontera)}]
+    frontera_max, paso = 1, 0
+
+    while frontera:
+        h_actual, actual = heapq.heappop(frontera)       # extraer el menor h(n)
+        orden_procesamiento.append(actual)
+        paso += 1
+        if actual == objetivo:                           # si es la meta, terminamos
+            historial.append({"Paso": paso, "Extrae": _txt(actual), "N(x)": "—",
+                              "h(v)": "objetivo", "Frontera actual": "TERMINAR"})
+            break
+        vecinos_nuevos, valores_h = [], []
+        for vecino in grafo[actual]:                     # vecinos en el orden del archivo
+            if vecino not in visitados:
+                visitados.add(vecino)
+                padre[vecino] = actual
+                heapq.heappush(frontera, (heuristica[vecino], vecino))
+                vecinos_nuevos.append(_txt(vecino))
+                valores_h.append(f"h({_txt(vecino)})={_num(heuristica[vecino])}")
+        frontera_max = max(frontera_max, len(frontera))
+        historial.append({"Paso": paso, "Extrae": _txt(actual),
+                          "N(x)": ", ".join(vecinos_nuevos) if vecinos_nuevos else "—",
+                          "h(v)": ", ".join(valores_h) if valores_h else "—",
+                          "Frontera actual": mostrar_frontera(frontera)})
+
+    return _resultado(nombre, grafo, inicio, objetivo, padre, orden_procesamiento, historial, reloj,
+                      len(visitados), frontera_max, criterio)
 
 
+# ----------------------------------------------------------------------------
+# A* (Semana 8, Clase 1): prioridad f(n) = g(n) + h(n)
+# Misma estructura que el cuaderno Semana_8_Clase_1_A_Estrella.ipynb:
+#   frontera = heapq con (f(n), h(n), nodo) -> menor f; si empata, menor h;
+#   g = mejor costo acumulado conocido; padre se actualiza si nuevo_g < g(vecino);
+#   procesados evita volver a expandir un nodo ya extraído;
+#   termina cuando el objetivo es EXTRAÍDO (no cuando aparece como vecino);
+#   tabla Paso | Extrae | N(x) | g(v) | h(v) | f(v)=g+h | Frontera actual.
+# ----------------------------------------------------------------------------
 def a_estrella(grafo, inicio, objetivo, heuristica=None):
-    """A*: expande siempre el menor f(n) = g(n) + h(n)."""
-    return _busqueda_prioridad("A*", grafo, inicio, objetivo, heuristica, "astar")
+    """A*: extrae siempre el menor f(n) = g(n) + h(n); empate -> menor h(n)."""
+    nombre, criterio = "A*", "Cola de prioridad por f(n) = g(n) + h(n): (f(n), h(n), nodo)"
+    reloj = time.perf_counter()
+    error = _validar(grafo, inicio, objetivo, heuristica, True, nombre)
+    if error:
+        return _error(nombre, grafo, inicio, objetivo, error, criterio)
+
+    def mostrar_frontera(frontera):
+        # Igual que en clase: B(f=8), A(f=8) ordenada por f y luego por h
+        return "[" + ", ".join(f"{_txt(nodo)}(f={_num(f)})" for f, h, nodo in sorted(frontera)) + "]"
+
+    g = {inicio: 0}
+    padre = {inicio: None}
+    procesados = set()
+    orden_procesamiento = []
+    frontera = [(g[inicio] + heuristica[inicio], heuristica[inicio], inicio)]
+    heapq.heapify(frontera)
+    historial = [{"Paso": 0, "Extrae": "—", "N(x)": "—", "g(v)": "—", "h(v)": "—", "f(v)=g+h": "—",
+                  "Frontera actual": mostrar_frontera(frontera)}]
+    frontera_max, paso = 1, 0
+
+    while frontera:
+        f_actual, h_actual, actual = heapq.heappop(frontera)   # menor f; h desempata
+        if actual in procesados:                               # entrada repetida: se ignora
+            continue
+        procesados.add(actual)
+        orden_procesamiento.append(actual)
+        paso += 1
+        if actual == objetivo:                                 # A* termina al EXTRAER el objetivo
+            historial.append({"Paso": paso, "Extrae": _txt(actual), "N(x)": "—", "g(v)": "—",
+                              "h(v)": "objetivo", "f(v)=g+h": "—", "Frontera actual": "TERMINAR"})
+            break
+        vecinos_registro, valores_g, valores_h, valores_f = [], [], [], []
+        for vecino, costo_arista in grafo[actual].items():
+            nuevo_g = g[actual] + costo_arista
+            v = _txt(vecino)
+            vecinos_registro.append(v)
+            valores_h.append(f"h({v})={_num(heuristica[vecino])}")
+            if vecino not in g or nuevo_g < g[vecino]:         # primera ruta o una mejor
+                g_anterior = g.get(vecino)
+                g[vecino] = nuevo_g
+                padre[vecino] = actual
+                f_vecino = nuevo_g + heuristica[vecino]
+                heapq.heappush(frontera, (f_vecino, heuristica[vecino], vecino))
+                valores_g.append(f"g({v})={_num(nuevo_g)}" if g_anterior is None
+                                 else f"g({v}): {_num(g_anterior)}→{_num(nuevo_g)}")
+                valores_f.append(f"f({v})={_num(f_vecino)}")
+            else:                                              # el candidato no mejora
+                valores_g.append(f"{v}: cand.{_num(nuevo_g)}, conserva {_num(g[vecino])}")
+                valores_f.append(f"{v}: sin actualización")
+        frontera_max = max(frontera_max, len({n for _, _, n in frontera if n not in procesados}))
+        historial.append({"Paso": paso, "Extrae": _txt(actual),
+                          "N(x)": ", ".join(vecinos_registro) if vecinos_registro else "—",
+                          "g(v)": ", ".join(valores_g) if valores_g else "—",
+                          "h(v)": ", ".join(valores_h) if valores_h else "—",
+                          "f(v)=g+h": ", ".join(valores_f) if valores_f else "—",
+                          "Frontera actual": mostrar_frontera(frontera)})
+
+    resultado = _resultado(nombre, grafo, inicio, objetivo, padre, orden_procesamiento, historial, reloj,
+                           len(g), frontera_max, criterio)
+    resultado["g_final"] = {_txt(n): _num(c) for n, c in g.items()}   # mejor g(n) conocido
+    return resultado
 
 
 ALGORITMOS_BUSQUEDA = {"BFS": bfs, "DFS": dfs, "UCS": ucs, "Greedy": greedy, "A*": a_estrella}

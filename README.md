@@ -50,12 +50,12 @@ Nota: si nadie la abre en varios días, Streamlit la "duerme"; al entrar aparece
 |---|---|---|
 | `analisis.py` | Shanny | 1 y 2: carga y validación del JSON (válido / ambiguo / inválido) |
 | `motor.py` | Shanny | 3 y 4: preguntas dinámicas, base de reglas (V1–V5, C1–C6, E1–E7) y motor de inferencia |
-| `busquedas.py` | Leonardo | 5: BFS, DFS, UCS, Greedy, A* con traza paso a paso |
+| `busquedas.py` | Leonardo | 5: BFS, DFS, UCS (Semana 6), Greedy (Semana 7) y A* (Semana 8) con tabla de iteraciones |
 | `optimizacion.py` | Valeria | 5: Hill Climbing (laterales y reinicios) y algoritmo genético (opcional) |
 | `comparacion.py` | Valeria | 5 y 6: gráficas, tabla comparativa y conclusión automática |
 | `app_streamlit.py` | Luis | Interfaz web (Streamlit) que une todo: flujo 1 a 6, preguntas una a una |
 | `app.py` | Luis | Interfaz Gradio (respaldo) |
-| `ejemplos_json/` | Shanny | 14 casos de prueba (ver `ejemplos_json/CASOS.md`) |
+| `ejemplos_json/` | Shanny | 15 casos de prueba (ver `ejemplos_json/CASOS.md`) |
 | `pruebas_*.py` | Todos | Pruebas automáticas: cada una termina con "Todas las pruebas pasaron" |
 
 ## Pruebas
@@ -64,7 +64,7 @@ python pruebas_analisis.py
 python pruebas_motor.py
 python pruebas_busquedas.py
 python pruebas_optimizacion.py
-python pruebas_flujo.py      # recorre los 14 casos como lo haría la interfaz (requiere gradio)
+python pruebas_flujo.py      # recorre los casos como lo haría la interfaz (requiere gradio)
 python pruebas_streamlit.py  # abre la página de Streamlit sin navegador y recorre los casos
 ```
 
@@ -72,6 +72,15 @@ python pruebas_streamlit.py  # abre la página de Streamlit sin navegador y reco
 Listas simples, grafo ponderado, laberinto (matriz 0/1), grafo con heurística
 (`tipo`, `dirigido`, `grafo`, `objetivo_heuristica`, `heuristica`) y optimización
 (`tipo`, `problema`, `dominio`, `valores_objetivo`). Ejemplos de cada uno en `ejemplos_json/`.
+
+## Greedy y A* como en clase (Semanas 7 y 8)
+- **Greedy:** frontera `heapq` con `(h(n), nodo)`; `visitados` se marca al descubrir; los costos no se usan para decidir.
+  Tabla: `Paso | Extrae | N(x) | h(v) | Frontera actual`.
+- **A\*:** frontera `heapq` con `(f(n), h(n), nodo)`, con f(n) = g(n) + h(n): menor f y, si empata, menor h.
+  Actualiza g y padre si `nuevo_g < g(vecino)`; `procesados` evita repetir; termina al **extraer** el objetivo.
+  Tabla: `Paso | Extrae | N(x) | g(v) | h(v) | f(v)=g+h | Frontera actual`.
+- Ejemplo de clase en `ejemplos_json/15_grafo_clase_greedy_astar.json` (S → H): Greedy da S → B → E → H (costo 11);
+  A* procesa S → B → D → A → H y da la ruta S → B → D → H (costo 9).
 
 ## Supuestos
 - En Hill Climbing el peso de la arista es la evaluación local f(A,B) del estado al que se llega, no un costo acumulado g(n).
