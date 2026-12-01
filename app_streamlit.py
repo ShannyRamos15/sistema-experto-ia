@@ -37,7 +37,9 @@ CARPETA_EJEMPLOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "eje
 
 ESTADOS = {
     "valido": ("Válido", "El archivo se puede usar tal como está.", "ok"),
-    "ambiguo": ("Ambiguo", "Faltan datos, pero se puede continuar respondiendo las preguntas.", "warn"),
+    "ambiguo": ("Ambiguo · se puede continuar",
+                "El archivo es correcto, pero falta un dato que no se puede deducir de él (por ejemplo, si el grafo "
+                "es dirigido). No es un error: responde la pregunta y el sistema sigue normal.", "warn"),
     "invalido": ("Inválido", "Corrige el archivo para continuar.", "err"),
 }
 

@@ -16,7 +16,7 @@ Cada archivo dice qué prueba cubre y qué debe pasar. Los resultados de `analiz
 | 14_grafo_hill_climbing.json | Grafo para Hill Climbing (maximizar) | A / H | Válido; HC simple se detiene en la meseta de C (C→D vale lo mismo); con laterales cruza a D y llega a H |
 | 16_arbol_ponderado_hill_climbing.json | Árbol no dirigido para Hill Climbing (maximizar) | A / G | Válido; árbol. HC simple se queda en el óptimo local C (valor 5); con laterales y reinicios llega a G (valor 7) |
 | 17_arbol_dirigido_hill_climbing.json | Árbol dirigido para Hill Climbing (maximizar) | A / G | Válido; árbol con raíz A. HC simple se queda en C (valor 5); con reinicios llega a G (valor 7) |
-| 18_grafo_manual_pares_heuristica.json | Ejemplo del manual §4.4 escrito como JSON (listas de pares [vecino, costo]) | S / H | Ambiguo; pregunta si es dirigido. Objetivo de h(n) = H (único h = 0). Dirigido: A* y UCS costo 9, Greedy costo 11 |
+| 18_grafo_manual_pares_heuristica.json | Ejemplo del manual §4.4 escrito como JSON (listas de pares [vecino, costo]) | S / H | Ambiguo (no es error: el manual no dice si las listas son dirigidas, así que se pregunta y se continúa). Objetivo de h(n) = H (único h = 0). Dirigido: A* y UCS costo 9, Greedy costo 11 |
 | 09_optimizacion_ag.json | Optimización (opcional, AG) | — | Válido; 11 soluciones posibles |
 | 10_invalido_json_mal_formado.json | Archivo defectuoso | — | Inválido: falta una coma en la línea 4 |
 | 11_invalido_vecino_inexistente.json | Archivo defectuoso | — | Inválido: vecino Z no existe y costo "cinco" |

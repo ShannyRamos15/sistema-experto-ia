@@ -96,6 +96,7 @@ print("ok  contraste elegido por el usuario (Greedy + UCS + A*) y memoria medida
 
 # 7) Formato del manual §4.4 con listas de pares: pregunta la dirección y luego ejecuta A* vs UCS y Greedy
 at = cargar(abrir(), "18_grafo_manual_pares_heuristica.json")
+assert "se puede continuar" in texto(at), "la etiqueta de Ambiguo aclara que se puede continuar"
 siguiente(at, "Sí, dirigidas")
 siguiente(at, "Camino de menor costo")
 siguiente(at, "S")
