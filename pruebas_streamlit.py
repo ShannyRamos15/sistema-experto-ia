@@ -34,7 +34,7 @@ def siguiente(at, valor=None):
             at.main.radio[0].set_value(valor).run()
         else:
             at.main.selectbox[0].select(valor).run()
-    next(b for b in at.button if b.label == "Siguiente ➜").click().run()
+    next(b for b in at.button if b.label == "Siguiente").click().run()
     assert not at.exception, at.exception
 
 
@@ -47,7 +47,7 @@ for nombre in sorted(f for f in os.listdir(CARPETA) if f.endswith(".json")):
 
 # 2) Inválido: no aparece el botón Siguiente
 at = cargar(abrir(), "12_invalido_costo_negativo.json")
-assert not any(b.label == "Siguiente ➜" for b in at.button)
+assert not any(b.label == "Siguiente" for b in at.button)
 
 # 3) Ambiguo: la primera pregunta es la dirección (P3)
 at = cargar(abrir(), "08_grafo_direccion_ambigua.json")
@@ -61,9 +61,9 @@ siguiente(at, "H")
 next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
 assert not at.exception, at.exception
 etiquetas = [t.label for t in at.tabs]
-assert etiquetas == ["🔹 Greedy", "🔹 A*", "📊 Comparación"], etiquetas
-todo = texto(at) + " ".join(s.value for s in at.success)
-assert "A → C → F → H" in todo and "A → C → E → H" in todo, "rutas esperadas de Greedy y A*"
+assert etiquetas == ["Greedy", "A*", "Comparación"], etiquetas
+res = {r["algoritmo"]: r for r in at.session_state.ses["resultados"]}
+assert res["Greedy"]["ruta"] == list("ACFH") and res["A*"]["ruta"] == list("ACEH"), "rutas esperadas de Greedy y A*"
 print("ok  flujo completo 07 (Greedy A→C→F→H, A* A→C→E→H)")
 
 # 5) Ejemplo de clase (Semana 7 y 8): S -> H con Greedy vs A*
@@ -73,8 +73,9 @@ siguiente(at, "S")
 siguiente(at, "H")
 next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
 assert not at.exception, at.exception
-todo = texto(at) + " ".join(s.value for s in at.success)
-assert "S → B → E → H" in todo and "S → B → D → H" in todo, "rutas de clase Greedy y A*"
-assert "S → B → D → A → H" in todo, "orden de procesamiento de A* de la clase"
+res = {r["algoritmo"]: r for r in at.session_state.ses["resultados"]}
+assert res["Greedy"]["ruta"] == list("SBEH") and res["A*"]["ruta"] == list("SBDH"), "rutas de clase Greedy y A*"
+assert res["A*"]["orden"] == list("SBDAH"), "orden de procesamiento de A* de la clase"
+assert "Tabla de iteraciones" in " ".join(e.label for e in at.expander), "tabla de iteraciones visible"
 print("ok  ejemplo de clase 15 (Greedy S→B→E→H costo 11, A* S→B→D→H costo 9)")
 print("Todas las pruebas pasaron")

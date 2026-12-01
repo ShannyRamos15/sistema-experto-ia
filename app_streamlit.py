@@ -17,6 +17,7 @@ Flujo de la pantalla (igual que app.py):
 Correr localmente:   streamlit run app_streamlit.py
 """
 
+import html
 import os
 
 import matplotlib
@@ -147,108 +148,318 @@ def _valor_legible(campo, valor):
     return _txt(valor)
 
 
+
 # ============================================================================
-# Estilo
+# Diseño visual
+# Paleta: tinta #0f172a, texto secundario #475569, fondo #f6f7fb, superficie #ffffff,
+# borde #e2e8f0, acento índigo #4f46e5 (único color de marca), y colores de estado
+# (verde = válido/hecho, ámbar = ambiguo, rojo = inválido/bloqueado).
+# Tipografía: Inter para la interfaz y JetBrains Mono para la notación de clase
+# (h(n), f(n) = g(n) + h(n), rutas y fronteras), así se distingue "texto" de "algoritmo".
 # ============================================================================
 CSS = """
 <style>
-.block-container {padding-top: 2rem; max-width: 1100px;}
-.hero {background: linear-gradient(120deg, #4338ca 0%, #7c3aed 55%, #db2777 100%);
-       color: #fff; border-radius: 18px; padding: 26px 30px; margin-bottom: 18px;}
-.hero h1 {color: #fff; font-size: 1.9rem; margin: 0 0 6px 0; padding: 0;}
-.hero p {color: #ede9fe; margin: 0; font-size: 1rem;}
-.pasos {display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 22px 0;}
-.paso {flex: 1 1 120px; text-align: center; padding: 8px 6px; border-radius: 10px; font-size: .82rem;
-       background: rgba(127,127,127,.10); color: inherit; opacity: .55; border: 1px solid transparent;}
-.paso.hecho {opacity: 1; background: rgba(16,185,129,.14); border-color: rgba(16,185,129,.35);}
-.paso.actual {opacity: 1; background: rgba(124,58,237,.16); border-color: rgba(124,58,237,.55); font-weight: 600;}
-.paso.bloq {opacity: 1; background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.4);}
-.estado {border-radius: 14px; padding: 14px 18px; margin: 6px 0 14px 0; border: 1px solid;}
-.estado b {font-size: 1.05rem;}
-.estado.ok {background: rgba(16,185,129,.10); border-color: rgba(16,185,129,.45);}
-.estado.warn {background: rgba(245,158,11,.10); border-color: rgba(245,158,11,.5);}
-.estado.err {background: rgba(239,68,68,.10); border-color: rgba(239,68,68,.5);}
-.chips {display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px 0;}
-.chip {background: rgba(124,58,237,.12); border: 1px solid rgba(124,58,237,.35); border-radius: 999px;
-       padding: 3px 11px; font-size: .84rem;}
-.tarjeta {border: 1px solid rgba(127,127,127,.25); border-radius: 14px; padding: 16px 18px; margin-bottom: 10px;}
-.etiqueta {font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; opacity: .65;}
-h3.seccion {margin-top: 1.4rem; margin-bottom: .4rem;}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+:root {
+  --tinta:#0f172a; --texto2:#475569; --suave:#94a3b8; --fondo:#f6f7fb; --sup:#ffffff; --borde:#e2e8f0;
+  --acento:#4f46e5; --acento-suave:#eef2ff; --acento-borde:#c7d2fe;
+  --ok:#047857; --ok-suave:#ecfdf5; --ok-borde:#a7f3d0;
+  --warn:#b45309; --warn-suave:#fffbeb; --warn-borde:#fde68a;
+  --err:#b91c1c; --err-suave:#fef2f2; --err-borde:#fecaca;
+  --mono:'JetBrains Mono', ui-monospace, monospace;
+}
+html, body, [class*="css"], .stMarkdown, button, input, textarea, select { font-family: 'Inter', system-ui, sans-serif; }
+.block-container { padding-top: 1.6rem; padding-bottom: 4rem; max-width: 1080px; }
+header[data-testid="stHeader"] { background: transparent; }
+h1, h2, h3, h4 { letter-spacing: -0.01em; color: var(--tinta); }
+code, .mono { font-family: var(--mono) !important; }
+
+/* ---------- Encabezado ---------- */
+.encabezado { display:flex; align-items:center; gap:18px; background:var(--sup); border:1px solid var(--borde);
+  border-radius:16px; padding:20px 24px; margin-bottom:14px; position:relative; overflow:hidden; }
+.encabezado::after { content:""; position:absolute; right:-40px; top:-40px; width:260px; height:200px; opacity:.55;
+  background-image: radial-gradient(var(--acento-borde) 1.2px, transparent 1.2px); background-size:14px 14px;
+  -webkit-mask-image: radial-gradient(circle at 70% 40%, #000 30%, transparent 70%);
+          mask-image: radial-gradient(circle at 70% 40%, #000 30%, transparent 70%); }
+.logo { flex:0 0 52px; height:52px; border-radius:14px; background:var(--acento-suave); display:flex;
+  align-items:center; justify-content:center; border:1px solid var(--acento-borde); }
+.encabezado .ceja { font-size:.74rem; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--acento); }
+.encabezado h1 { font-size:1.55rem; font-weight:700; margin:2px 0 4px 0; padding:0; line-height:1.2; }
+.encabezado p { margin:0; color:var(--texto2); font-size:.95rem; max-width:640px; }
+
+/* ---------- Barra de pasos ---------- */
+.pasos { display:flex; align-items:flex-start; margin:6px 0 26px 0; padding:0 4px; }
+.paso { flex:1; display:flex; flex-direction:column; align-items:center; position:relative; text-align:center; }
+.paso:not(:last-child)::after { content:""; position:absolute; top:14px; left:calc(50% + 18px); right:calc(-50% + 18px);
+  height:2px; background:var(--borde); border-radius:2px; }
+.paso.hecho:not(:last-child)::after { background:var(--ok-borde); }
+.paso .punto { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+  font-size:.8rem; font-weight:600; background:var(--sup); border:2px solid var(--borde); color:var(--suave); z-index:1; }
+.paso .nombre { font-size:.76rem; margin-top:6px; color:var(--suave); font-weight:500; line-height:1.25; padding:0 4px; }
+.paso.hecho .punto { background:var(--ok); border-color:var(--ok); color:#fff; }
+.paso.hecho .nombre { color:var(--texto2); }
+.paso.actual .punto { background:var(--acento); border-color:var(--acento); color:#fff; box-shadow:0 0 0 5px var(--acento-suave); }
+.paso.actual .nombre { color:var(--acento); font-weight:600; }
+.paso.bloq .punto { background:var(--err-suave); border-color:var(--err-borde); color:var(--err); }
+.paso.bloq .nombre { color:var(--err); }
+
+/* ---------- Encabezado de sección ---------- */
+.sec { display:flex; gap:12px; align-items:flex-start; margin:30px 0 12px 0; }
+.sec .num { flex:0 0 30px; height:30px; border-radius:9px; background:var(--tinta); color:#fff; font-weight:600;
+  font-size:.85rem; display:flex; align-items:center; justify-content:center; margin-top:2px; }
+.sec h3 { font-size:1.18rem; font-weight:650; margin:0; padding:0; }
+.sec .ayuda { color:var(--texto2); font-size:.88rem; margin-top:2px; }
+
+/* ---------- Tarjetas, estados y etiquetas ---------- */
+.tarjeta { background:var(--sup); border:1px solid var(--borde); border-radius:14px; padding:16px 18px; margin-bottom:10px; }
+.etiqueta { font-size:.7rem; font-weight:600; text-transform:uppercase; letter-spacing:.08em; color:var(--suave); }
+.estado { border-radius:14px; padding:14px 18px; margin:4px 0 12px 0; border:1px solid; background:var(--sup); }
+.estado .fila { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.estado .archivo { font-family:var(--mono); font-size:.86rem; color:var(--tinta); }
+.estado .resumen { color:var(--texto2); font-size:.9rem; margin-top:6px; }
+.estado.ok { border-color:var(--ok-borde); } .estado.warn { border-color:var(--warn-borde); } .estado.err { border-color:var(--err-borde); }
+.insignia { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:3px 10px; font-size:.78rem; font-weight:600; }
+.insignia.ok { background:var(--ok-suave); color:var(--ok); } .insignia.warn { background:var(--warn-suave); color:var(--warn); }
+.insignia.err { background:var(--err-suave); color:var(--err); } .insignia.ac { background:var(--acento-suave); color:var(--acento); }
+.punto-color { width:7px; height:7px; border-radius:50%; background:currentColor; display:inline-block; }
+.datos { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.dato { border:1px solid var(--borde); background:var(--fondo); border-radius:8px; padding:4px 10px; font-size:.82rem; color:var(--texto2); }
+.dato b { color:var(--tinta); font-weight:600; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin:6px 0 12px 0; }
+.chip { background:var(--acento-suave); border:1px solid var(--acento-borde); color:#3730a3; border-radius:999px; padding:3px 11px; font-size:.82rem; }
+.chip b { font-weight:600; }
+.bloqueo { display:flex; gap:12px; align-items:flex-start; border:1px dashed var(--err-borde); background:var(--err-suave);
+  border-radius:14px; padding:16px 18px; color:#7f1d1d; }
+
+/* ---------- Pregunta ---------- */
+.progreso { display:flex; justify-content:space-between; align-items:center; }
+.pregunta-titulo { font-size:1.2rem; font-weight:600; color:var(--tinta); margin:8px 0 4px 0; }
+.pregunta-ayuda { color:var(--texto2); font-size:.88rem; margin-bottom:6px; }
+
+/* ---------- Motor ---------- */
+.tabla-reglas { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--borde); border-radius:12px;
+  overflow:hidden; font-size:.86rem; background:var(--sup); }
+.tabla-reglas th { background:var(--fondo); color:var(--texto2); text-align:left; font-weight:600; font-size:.74rem;
+  letter-spacing:.06em; text-transform:uppercase; padding:9px 12px; border-bottom:1px solid var(--borde); }
+.tabla-reglas td { padding:10px 12px; border-bottom:1px solid var(--borde); vertical-align:top; color:var(--tinta); }
+.tabla-reglas tr:last-child td { border-bottom:none; }
+.tabla-reglas .id { font-family:var(--mono); font-weight:600; color:var(--acento); white-space:nowrap; }
+.tabla-reglas .si { color:var(--texto2); }
+.decision { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 6px 0; }
+.decision .tarjeta { margin:0; }
+.decision .tarjeta.rec { border-color:var(--acento-borde); background:linear-gradient(180deg, var(--acento-suave), #fff 70%); }
+.decision h4 { margin:6px 0 4px 0; font-size:1.25rem; font-weight:700; }
+.decision .sub { color:var(--texto2); font-size:.84rem; }
+.experimento { border-left:3px solid var(--acento); background:var(--sup); border-radius:0 12px 12px 0; padding:12px 16px; margin:10px 0; border-top:1px solid var(--borde); border-right:1px solid var(--borde); border-bottom:1px solid var(--borde); }
+.experimento .preg { font-weight:600; color:var(--tinta); margin-bottom:8px; }
+.experimento dl { display:grid; grid-template-columns:110px 1fr; gap:6px 12px; margin:0; font-size:.88rem; }
+.experimento dt { color:var(--suave); font-weight:600; font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; padding-top:2px; }
+.experimento dd { margin:0; color:var(--tinta); }
+
+/* ---------- Resultados ---------- */
+.kpis { display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin:6px 0 12px 0; }
+.kpi { background:var(--sup); border:1px solid var(--borde); border-radius:12px; padding:10px 14px; }
+.kpi .v { font-size:1.35rem; font-weight:700; color:var(--tinta); font-variant-numeric:tabular-nums; }
+.kpi .v.ok { color:var(--ok); } .kpi .v.err { color:var(--err); }
+.camino { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:6px 0 2px 0; }
+.nodo { font-family:var(--mono); font-size:.84rem; font-weight:600; background:var(--sup); border:1px solid var(--borde);
+  border-radius:7px; padding:2px 8px; color:var(--tinta); }
+.camino.ruta .nodo { background:var(--acento-suave); border-color:var(--acento-borde); color:#3730a3; }
+.flecha { color:var(--suave); font-size:.8rem; }
+.bloque-res { background:var(--sup); border:1px solid var(--borde); border-radius:12px; padding:12px 16px; margin-bottom:10px; }
+.nota-clase { font-size:.84rem; color:var(--texto2); background:var(--fondo); border:1px solid var(--borde); border-radius:10px; padding:8px 12px; margin:8px 0; }
+.nota-clase code { background:transparent; color:var(--acento); padding:0; font-size:.82rem; }
+
+/* ---------- Bienvenida ---------- */
+.bienvenida { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; margin:4px 0 16px 0; }
+.bienvenida .tarjeta h4 { margin:8px 0 4px 0; font-size:1rem; font-weight:600; }
+.bienvenida .tarjeta p { margin:0; color:var(--texto2); font-size:.87rem; }
+.bienvenida .n { font-family:var(--mono); font-size:.78rem; color:var(--acento); font-weight:600; }
+
+/* ---------- Componentes de Streamlit ---------- */
+section[data-testid="stSidebar"] { border-right:1px solid var(--borde); }
+section[data-testid="stSidebar"] .titulo-lateral { font-weight:700; font-size:1.05rem; color:var(--tinta); margin:4px 0 2px 0; }
+section[data-testid="stSidebar"] .sub-lateral { color:var(--texto2); font-size:.84rem; margin-bottom:10px; }
+[data-testid="stFileUploaderDropzone"] { background:var(--sup); border:1.5px dashed var(--acento-borde); border-radius:12px; }
+.stButton > button { border-radius:10px; font-weight:500; min-height:2.6rem; border-color:var(--borde); }
+.stButton > button[kind="primary"] { background:var(--acento); border-color:var(--acento); font-weight:600; }
+.stButton > button[kind="primary"]:hover { background:#4338ca; border-color:#4338ca; }
+[data-testid="stExpander"] details { border-radius:12px; border-color:var(--borde); background:var(--sup); }
+[data-testid="stExpander"] summary p { font-weight:500; }
+div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div > div > div .progreso) { border-color:var(--acento-borde); }
+[data-testid="stTabs"] button[role="tab"] p { font-weight:500; font-size:.92rem; }
+[data-testid="stTabs"] button[role="tab"][aria-selected="true"] p { color:var(--acento); font-weight:600; }
+/* Cargador de archivos en español */
+[data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p { font-size:0 !important; }
+[data-testid="stFileUploaderDropzone"] button [data-testid="stMarkdownContainer"] p::after { content:"Elegir archivo"; font-size:.9rem; }
+[data-testid="stFileUploaderDropzoneInstructions"] span { font-size:0 !important; }
+[data-testid="stFileUploaderDropzoneInstructions"] span::after { content:"o arrástralo aquí · .json"; font-size:.8rem; color:#64748b; }
+[data-baseweb="tab-list"] { gap:6px !important; }
+[data-baseweb="tab"] { padding:8px 14px !important; }
+.nodo { font-size:.84rem !important; line-height:1.4; }
+[data-testid="stDataFrame"] { border:1px solid var(--borde); border-radius:10px; overflow:hidden; }
+[data-testid="stRadio"] label { padding:4px 0; }
+.paso-movil { display:none; }
+.pie { color:var(--suave); font-size:.78rem; line-height:1.5; }
+
+@media (max-width: 760px) {
+  .encabezado { padding:16px; } .encabezado h1 { font-size:1.25rem; } .logo { display:none; }
+  .paso .nombre { display:none; } .pasos { margin-bottom:8px; }
+  .paso-movil { display:block; text-align:center; font-size:.82rem; color:var(--texto2); margin-bottom:18px; }
+  .bienvenida .tarjeta { padding:12px 14px; }
+  .decision, .bienvenida { grid-template-columns:1fr; }
+  .kpis { grid-template-columns:repeat(2, 1fr); }
+  .experimento dl { grid-template-columns:1fr; }
+}
 </style>
 """
 
+# Logotipo: un grafo pequeño (nodos y aristas), el objeto con el que trabaja el sistema
+LOGO_SVG = """<svg width="30" height="30" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+<path d="M7 9 L16 6 L25 12 M7 9 L11 23 L25 12 M16 6 L11 23 M11 23 L23 25" stroke="#818cf8" stroke-width="1.6"/>
+<circle cx="7" cy="9" r="3.2" fill="#4f46e5"/><circle cx="16" cy="6" r="2.6" fill="#fff" stroke="#4f46e5" stroke-width="1.6"/>
+<circle cx="25" cy="12" r="2.6" fill="#fff" stroke="#4f46e5" stroke-width="1.6"/>
+<circle cx="11" cy="23" r="2.6" fill="#fff" stroke="#4f46e5" stroke-width="1.6"/><circle cx="23" cy="25" r="3.2" fill="#047857"/></svg>"""
 
-def seccion(numero, titulo):
-    st.markdown(f"<h3 class='seccion'>{numero}. {titulo}</h3>", unsafe_allow_html=True)
+# Lo que se hace en cada sección (una línea, en lenguaje simple)
+AYUDA_SECCION = {
+    2: "Qué encontró el sistema en tu archivo y si se puede usar.",
+    3: "El sistema solo pregunta lo que el archivo no dice. Responde una a la vez.",
+    4: "Qué reglas SI–ENTONCES se activaron y qué experimento se propone, antes de ejecutar.",
+    5: "Un resultado por algoritmo con su gráfica y la tabla de iteraciones, y al final la comparación.",
+}
+
+EJEMPLOS_RAPIDOS = [
+    ("15_grafo_clase_greedy_astar.json", "Greedy vs A*", "Ejemplo de clase S → H"),
+    ("05_laberinto_con_salida.json", "Laberinto", "BFS y DFS en una cuadrícula"),
+    ("14_grafo_hill_climbing.json", "Hill Climbing", "Maximizar en un grafo"),
+]
+
+
+def _e(texto):
+    """Escapa texto del usuario antes de ponerlo en HTML."""
+    return html.escape(str(texto))
+
+
+def seccion(numero, titulo, clave_ayuda=None):
+    ayuda = AYUDA_SECCION.get(clave_ayuda if clave_ayuda is not None else numero, "")
+    st.markdown(f"<div class='sec'><div class='num'>{numero}</div><div><h3>{titulo}</h3>"
+                f"<div class='ayuda'>{ayuda}</div></div></div>", unsafe_allow_html=True)
 
 
 def barra_pasos(ses):
     """Indicador de avance: en qué paso del flujo va el usuario."""
     a = ses["analisis"]
     invalido = a is not None and a["estado"] == "invalido"
-    estados = []
-    estados.append("hecho" if a else "actual")                              # 1 cargar
-    estados.append("bloq" if invalido else ("hecho" if a else ""))          # 2 datos
+    estados = ["hecho" if a else "actual",                                   # 1 cargar
+               "bloq" if invalido else ("hecho" if a else "")]               # 2 datos
     if a is None or invalido:
         estados.append("bloq" if invalido else "")
     else:
         estados.append("actual" if ses["preguntas"] else "hecho")           # 3 preguntas
     plan = ses["plan"]
     estados.append("hecho" if ses["resultados"] else ("actual" if plan else ""))  # 4 motor
-    estados.append("hecho" if ses["resultados"] else "")                    # 5 resultados
-    estados.append("hecho" if ses["resultados"] else "")                    # 6 comparación
-    nombres = ["1 · Cargar JSON", "2 · Datos detectados", "3 · Preguntas", "4 · Motor de inferencia",
-               "5 · Resultados", "6 · Comparación"]
-    html = "".join(f"<div class='paso {e}'>{n}</div>" for n, e in zip(nombres, estados))
-    st.markdown(f"<div class='pasos'>{html}</div>", unsafe_allow_html=True)
+    estados += ["hecho" if ses["resultados"] else ""] * 2                   # 5 y 6
+    nombres = ["Cargar JSON", "Datos detectados", "Preguntas", "Motor de inferencia", "Resultados", "Comparación"]
+    partes = []
+    for i, (n, e) in enumerate(zip(nombres, estados), start=1):
+        marca = "✓" if e == "hecho" else ("!" if e == "bloq" else str(i))
+        partes.append(f"<div class='paso {e}'><div class='punto'>{marca}</div><div class='nombre'>{n}</div></div>")
+    i_actual = next((i for i, e in enumerate(estados) if e in ("actual", "bloq")), len(estados) - 1)
+    st.markdown(f"<div class='pasos'>{''.join(partes)}</div>"
+                f"<div class='paso-movil'>Paso {i_actual + 1} de 6 · <b>{nombres[i_actual]}</b></div>",
+                unsafe_allow_html=True)
+
+
+def camino_html(nodos, es_ruta=False):
+    """Ruta u orden como fichas de nodos unidas por flechas (notación de clase)."""
+    if not nodos:
+        return "<span class='nodo'>—</span>"
+    flecha = "<span class='flecha'>→</span>"
+    return (f"<div class='camino{' ruta' if es_ruta else ''}'>"
+            + flecha.join(f"<span class='nodo'>{_e(_txt(n))}</span>" for n in nodos) + "</div>")
 
 
 # ============================================================================
 # Secciones de la página
 # ============================================================================
+def cargar_ejemplo(nombre):
+    with open(os.path.join(CARPETA_EJEMPLOS, nombre), "rb") as f:
+        st.session_state.ses = cargar_contenido(f.read(), nombre)
+    st.session_state.aviso = None
+
+
 def panel_carga():
     """Barra lateral: subir archivo, elegir ejemplo o reiniciar."""
     with st.sidebar:
-        st.markdown("## 1. Cargar problema")
-        archivo = st.file_uploader("Sube un archivo JSON", type=["json"], key=f"subida_{st.session_state.version}")
+        st.markdown("<div class='etiqueta'>Paso 1</div><div class='titulo-lateral'>Cargar problema</div>"
+                    "<div class='sub-lateral'>Sube tu archivo .json o usa uno de los ejemplos.</div>",
+                    unsafe_allow_html=True)
+        archivo = st.file_uploader("Archivo JSON (máx. 5 MB)", type=["json"], key=f"subida_{st.session_state.version}")
         if archivo is not None and st.session_state.ultimo_archivo != (archivo.name, archivo.size):
             st.session_state.ultimo_archivo = (archivo.name, archivo.size)
             st.session_state.ses = cargar_contenido(archivo.getvalue(), archivo.name)
             st.session_state.aviso = None
-        st.markdown("<div style='text-align:center;opacity:.6;margin:6px 0'>o bien</div>", unsafe_allow_html=True)
         ejemplos = ejemplos_disponibles()
-        elegido = st.selectbox("Elige un ejemplo", ["—"] + ejemplos, key=f"ejemplo_{st.session_state.version}")
+        elegido = st.selectbox("Ejemplos incluidos", ["—"] + ejemplos, key=f"ejemplo_{st.session_state.version}")
         if st.button("Cargar ejemplo", width="stretch", disabled=elegido == "—"):
-            with open(os.path.join(CARPETA_EJEMPLOS, elegido), "rb") as f:
-                st.session_state.ses = cargar_contenido(f.read(), elegido)
-            st.session_state.aviso = None
+            cargar_ejemplo(elegido)
             st.rerun()
         st.divider()
-        if st.button("🔄 Reiniciar todo", width="stretch"):
+        if st.button("Reiniciar todo", width="stretch", icon=":material/restart_alt:"):
             st.session_state.ses = sesion_vacia()
             st.session_state.version += 1  # limpia el cargador de archivos y la lista de ejemplos
             st.session_state.ultimo_archivo = None
             st.session_state.aviso = None
             st.rerun()
-        st.caption("Proyecto integrador · Fundamentos de IA\n\nLeonardo Díaz · Valeria Lagunas · "
-                   "Luis Hernández · Shanny Ramos")
+        st.markdown("<div class='pie'><b>Proyecto integrador</b> · Fundamentos de IA<br>"
+                    "Leonardo Díaz · Valeria Lagunas · Luis Hernández · Shanny Ramos</div>",
+                    unsafe_allow_html=True)
+
+
+def panel_bienvenida():
+    """Estado vacío: explica el flujo en tres pasos y ofrece ejemplos de un clic."""
+    st.markdown("<div class='etiqueta' style='margin:6px 0 8px 0'>Prueba rápida con un ejemplo</div>",
+                unsafe_allow_html=True)
+    disponibles = set(ejemplos_disponibles())
+    cols = st.columns(len(EJEMPLOS_RAPIDOS))
+    for col, (archivo, titulo, sub) in zip(cols, EJEMPLOS_RAPIDOS):
+        if archivo in disponibles and col.button(f"**{titulo}**  \n{sub}", key=f"rapido_{archivo}", width="stretch"):
+            cargar_ejemplo(archivo)
+            st.rerun()
+    st.caption("O sube tu propio archivo en el panel de la izquierda (en celular, ábrelo con el botón » de arriba).")
+    pasos = [("01", "Carga un problema", "Un grafo, un árbol, un laberinto o un problema de optimización en JSON."),
+             ("02", "Responde lo que falta", "El sistema experto pregunta solo los datos que no vienen en el archivo."),
+             ("03", "Revisa la decisión", "Antes de ejecutar ves qué reglas se activaron y por qué se eligió cada algoritmo.")]
+    st.markdown("<div class='etiqueta' style='margin:18px 0 8px 0'>Cómo funciona</div><div class='bienvenida'>" + "".join(
+        f"<div class='tarjeta'><span class='n'>{n}</span><h4>{t}</h4><p>{d}</p></div>" for n, t, d in pasos)
+        + "</div>", unsafe_allow_html=True)
 
 
 def panel_datos(ses):
     seccion(2, "Datos detectados")
     a = ses["analisis"]
     titulo, explicacion, clase = ESTADOS.get(a["estado"], (a["estado"], "", "warn"))
-    icono = {"ok": "✅", "warn": "⚠️", "err": "❌"}[clase]
-    st.markdown(f"<div class='estado {clase}'><span class='etiqueta'>Archivo · {ses['nombre']}</span><br>"
-                f"{icono} <b>{titulo}</b> — {explicacion}<br><span style='opacity:.85'>{a['resumen']}</span></div>",
+    h = a["hechos"]
+    datos = ""
+    if a["estado"] != "invalido":
+        resumen = [("Estructura", h.get("estructura")), ("Nodos", h.get("num_nodos")), ("Aristas", h.get("num_aristas")),
+                   ("Dirigido", _si_no(h.get("dirigido"))), ("Costos", _si_no(h.get("tiene_costos"))),
+                   ("h(n) hacia", h.get("objetivo_heuristica"))]
+        datos = "<div class='datos'>" + "".join(f"<span class='dato'>{k} <b>{_e(v)}</b></span>"
+                                                for k, v in resumen if v is not None) + "</div>"
+    st.markdown(f"<div class='estado {clase}'><div class='fila'>"
+                f"<span class='insignia {clase}'><span class='punto-color'></span>{titulo}</span>"
+                f"<span class='archivo'>{_e(ses['nombre'])}</span></div>"
+                f"<div class='resumen'>{explicacion}"
+                f"{'' if a['estado'] == 'invalido' else ' ' + _e(a['resumen'])}</div>{datos}</div>",
                 unsafe_allow_html=True)
     if a["errores"]:
-        st.error("**Qué corregir:**\n\n" + "\n".join(f"- {e}" for e in a["errores"]))
+        st.error("**Qué corregir en el archivo:**\n\n" + "\n".join(f"- {e}" for e in a["errores"]))
     if a["avisos"]:
         st.warning("**Avisos:**\n\n" + "\n".join(f"- {x}" for x in a["avisos"]))
     if a["estado"] == "invalido":
         return
-    h = a["hechos"]
     filas = [("Estructura", h.get("estructura")), ("Formato", a.get("formato")),
              ("Dirigido", _si_no(h.get("dirigido"))), ("Es árbol", _si_no(h.get("es_arbol"))),
              ("Conexo", _si_no(h.get("conexo"))), ("Nodos / celdas", h.get("num_nodos")),
@@ -258,30 +469,25 @@ def panel_datos(ses):
              ("h(n) es para llegar a", h.get("objetivo_heuristica")),
              ("h(n) admisible", _si_no(h.get("heuristica_admisible")))]
     filas = [(k, str(v)) for k, v in filas if v is not None]
-    with st.expander("Ver todos los datos detectados", expanded=False):
-        st.dataframe(pd.DataFrame(filas, columns=["Dato detectado", "Valor"]), hide_index=True,
-                     width="stretch")
-    cols = st.columns(4)
-    resumen = [("Estructura", h.get("estructura")), ("Nodos / celdas", h.get("num_nodos")),
-               ("Aristas", h.get("num_aristas")), ("Costos", _si_no(h.get("tiene_costos")))]
-    for col, (k, v) in zip(cols, resumen):
-        col.metric(k, "—" if v is None else str(v))
+    with st.expander("Ver todos los hechos detectados"):
+        st.dataframe(pd.DataFrame(filas, columns=["Dato detectado", "Valor"]), hide_index=True, width="stretch")
 
 
 def panel_preguntas(ses):
     seccion(3, "Preguntas")
     a = ses["analisis"]
     if a["estado"] == "invalido":
-        st.markdown("<div class='estado err'>🔒 <b>Preguntas bloqueadas: el archivo JSON no es válido.</b><br>"
+        st.markdown("<div class='bloqueo'><div style='font-size:1.1rem'>🔒</div><div>"
+                    "<b>Preguntas bloqueadas: el archivo JSON no es válido.</b><br>"
                     "Corrige lo que se indica arriba y sube un JSON válido (o elige un ejemplo) para continuar."
-                    "</div>", unsafe_allow_html=True)
+                    "</div></div>", unsafe_allow_html=True)
         return
 
     r = ses["respuestas"]
     if r:
-        chips = "".join(f"<span class='chip'>{NOMBRES_CAMPOS.get(c, c)}: <b>{_valor_legible(c, v)}</b></span>"
+        chips = "".join(f"<span class='chip'>{_e(NOMBRES_CAMPOS.get(c, c))}: <b>{_e(_valor_legible(c, v))}</b></span>"
                         for c, v in r.items())
-        st.markdown(f"<div class='etiqueta'>Respuestas hasta ahora</div><div class='chips'>{chips}</div>",
+        st.markdown(f"<div class='etiqueta'>Tus respuestas</div><div class='chips'>{chips}</div>",
                     unsafe_allow_html=True)
 
     if st.session_state.aviso:
@@ -295,34 +501,41 @@ def panel_preguntas(ses):
         return
 
     if not ses["preguntas"]:
-        c1, c2 = st.columns(2)
-        if r and c1.button("↩️ Deshacer última respuesta", width="stretch"):
-            st.session_state.ses = deshacer_ultima(ses)
-            st.rerun()
-        if r and c2.button("Cambiar todas las respuestas", width="stretch"):
-            st.session_state.ses = cargar_contenido_desde_original(ses)
-            st.rerun()
         if not r:
             st.info("No hace falta preguntar nada: el archivo ya tiene todo lo necesario.")
+            return
+        st.markdown("<span class='insignia ok'><span class='punto-color'></span>Preguntas completas</span>",
+                    unsafe_allow_html=True)
+        c1, c2, _ = st.columns([1, 1, 1.2])
+        if c1.button("Deshacer última respuesta", width="stretch", icon=":material/undo:"):
+            st.session_state.ses = deshacer_ultima(ses)
+            st.rerun()
+        if c2.button("Cambiar todas", width="stretch", icon=":material/edit:"):
+            st.session_state.ses = cargar_contenido_desde_original(ses)
+            st.rerun()
         return
 
     # Una pregunta a la vez: la primera pendiente según el motor
     p = ses["preguntas"][0]
     numero = len(r) + 1
+    restantes = len(ses["preguntas"]) - 1
     with st.container(border=True):
-        st.markdown(f"<span class='etiqueta'>Pregunta {numero} · {p['id']}</span>", unsafe_allow_html=True)
-        st.markdown(f"#### {p['texto']}")
-        if p.get("ayuda"):
-            st.caption(p["ayuda"])
+        quedan = ("última por ahora" if restantes == 0 else
+                  f"quedan {restantes} más" if restantes > 1 else "queda 1 más")
+        st.markdown(f"<div class='progreso'><span class='etiqueta'>Pregunta {numero} · {_e(p['id'])}</span>"
+                    f"<span class='insignia ac'>{quedan}</span></div>"
+                    f"<div class='pregunta-titulo'>{_e(p['texto'])}</div>"
+                    + (f"<div class='pregunta-ayuda'>{_e(p['ayuda'])}</div>" if p.get("ayuda") else ""),
+                    unsafe_allow_html=True)
         valor = widget_pregunta(p, clave=f"preg_{p['id']}_{numero}_{st.session_state.version}")
-        c1, c2, c3 = st.columns([1.3, 1.3, 1])
-        siguiente = c1.button("Siguiente ➜", type="primary", width="stretch")
         numericas = [q for q in ses["preguntas"] if q["tipo"] in ("entero", "numero")]
-        usar_sugeridos = False
-        if p["tipo"] in ("entero", "numero") and len(numericas) > 1:
-            usar_sugeridos = c2.button("Usar sugeridos en el resto", width="stretch",
-                                       help="Acepta este valor y los valores sugeridos de los parámetros que faltan.")
-        atras = c3.button("↩️ Atrás", width="stretch", disabled=not r)
+        muestra_sugeridos = p["tipo"] in ("entero", "numero") and len(numericas) > 1
+        c1, c2, c3 = st.columns([1.2, 1.4, 0.8])
+        siguiente = c1.button("Siguiente", type="primary", width="stretch", icon=":material/arrow_forward:")
+        usar_sugeridos = muestra_sugeridos and c2.button(
+            "Usar sugeridos en el resto", width="stretch",
+            help="Acepta este valor y los valores sugeridos de los parámetros que faltan.")
+        atras = c3.button("Atrás", width="stretch", disabled=not r, icon=":material/arrow_back:")
 
     if atras:
         st.session_state.ses = deshacer_ultima(ses)
@@ -373,52 +586,51 @@ def widget_pregunta(p, clave):
 
 def caja_heuristica(ses):
     with st.container(border=True):
-        st.markdown("<span class='etiqueta'>Pregunta R4 · cargar h(n)</span>", unsafe_allow_html=True)
-        st.markdown("#### Pega la heurística h(n)")
-        st.caption('Formato: {"objetivo_heuristica": "H", "heuristica": {"A": 6, "B": 7, "H": 0}}')
+        st.markdown("<div class='progreso'><span class='etiqueta'>Pregunta R4 · cargar h(n)</span></div>"
+                    "<div class='pregunta-titulo'>Pega la heurística h(n)</div>"
+                    "<div class='pregunta-ayuda'>Formato: <code>{\"objetivo_heuristica\": \"H\", "
+                    "\"heuristica\": {\"A\": 6, \"B\": 7, \"H\": 0}}</code></div>", unsafe_allow_html=True)
         texto = st.text_area("h(n)", height=120, label_visibility="collapsed",
                              placeholder='{"objetivo_heuristica": "H", "heuristica": {"A": 6, "B": 7, "H": 0}}')
-        c1, c2 = st.columns(2)
+        c1, c2, _ = st.columns([1.2, 0.8, 1.4])
         if c1.button("Cargar h(n)", type="primary", width="stretch"):
             nueva, errores = cargar_heuristica_texto(ses, texto or "")
             st.session_state.ses = nueva
             st.session_state.aviso = (("err", "**La heurística no se cargó:** " + " ".join(errores))
-                                      if errores else ("ok", "✅ Heurística cargada."))
+                                      if errores else ("ok", "Heurística cargada."))
             st.rerun()
-        if c2.button("↩️ Atrás", width="stretch"):
+        if c2.button("Atrás", width="stretch", icon=":material/arrow_back:"):
             st.session_state.ses = deshacer_ultima(ses)
             st.rerun()
 
 
 def panel_motor(ses):
     plan = ses["plan"]
-    seccion(4, "Explicación del motor de inferencia (antes de ejecutar)")
+    seccion(4, "Motor de inferencia")
     if plan["reglas_activadas"]:
-        filas = "\n".join(f"| **{x['id']}** | {x['si']} | {x['entonces']} | {x.get('detalle', '')} |"
-                          for x in plan["reglas_activadas"])
-        st.markdown("**Reglas activadas**\n\n| Regla | SI | ENTONCES | Detalle |\n|---|---|---|---|\n" + filas)
+        filas = "".join(f"<tr><td class='id'>{_e(x['id'])}</td><td class='si'>{_e(x['si'])}</td>"
+                        f"<td>{_e(x['entonces'])}</td><td class='si'>{_e(x.get('detalle', ''))}</td></tr>"
+                        for x in plan["reglas_activadas"])
+        st.markdown("<div class='etiqueta' style='margin-bottom:6px'>Reglas activadas</div>"
+                    "<table class='tabla-reglas'><thead><tr><th>Regla</th><th>SI</th><th>ENTONCES</th>"
+                    f"<th>Detalle</th></tr></thead><tbody>{filas}</tbody></table>", unsafe_allow_html=True)
     exp = plan["experimento"]
     if exp:
-        c1, c2 = st.columns(2)
-        with c1:
-            st.markdown(f"<div class='tarjeta'><div class='etiqueta'>Recomendado</div>"
-                        f"<h4 style='margin:4px 0'>⭐ {exp['recomendado']}</h4>"
-                        f"<div style='opacity:.8'>Experimento {exp['id']} · regla {exp['regla']}</div></div>",
-                        unsafe_allow_html=True)
-        with c2:
-            contraste = ", ".join(exp["contraste"]) if exp["contraste"] else "ninguno"
-            if exp["variantes"]:
-                contraste = " vs ".join(v["nombre"] for v in exp["variantes"])
-            st.markdown(f"<div class='tarjeta'><div class='etiqueta'>Contraste</div>"
-                        f"<h4 style='margin:4px 0'>⚖️ {contraste}</h4>"
-                        f"<div style='opacity:.8'>Se ejecutará: {', '.join(exp['ejecutar'])}</div></div>",
-                        unsafe_allow_html=True)
-        st.markdown(f"**Pregunta del experimento:** {exp['pregunta']}\n\n"
-                    f"- **Hipótesis:** {exp['hipotesis']}\n"
-                    f"- **Fundamento:** {exp['justificacion']}\n"
-                    f"- **Condiciones:** {exp['condiciones']}")
+        contraste = ", ".join(exp["contraste"]) if exp["contraste"] else "ninguno"
+        if exp["variantes"]:
+            contraste = " vs ".join(v["nombre"] for v in exp["variantes"])
+        st.markdown(
+            "<div class='decision'>"
+            f"<div class='tarjeta rec'><span class='insignia ac'>Recomendado</span><h4>{_e(exp['recomendado'])}</h4>"
+            f"<div class='sub'>Experimento {_e(exp['id'])} · regla {_e(exp['regla'])}</div></div>"
+            f"<div class='tarjeta'><span class='etiqueta'>Contraste</span><h4>{_e(contraste)}</h4>"
+            f"<div class='sub'>Se ejecutará: {_e(', '.join(exp['ejecutar']))}</div></div></div>"
+            f"<div class='experimento'><div class='preg'>{_e(exp['pregunta'])}</div><dl>"
+            f"<dt>Hipótesis</dt><dd>{_e(exp['hipotesis'])}</dd>"
+            f"<dt>Fundamento</dt><dd>{_e(exp['justificacion'])}</dd>"
+            f"<dt>Condiciones</dt><dd>{_e(exp['condiciones'])}</dd></dl></div>", unsafe_allow_html=True)
     if plan["descartados"]:
-        with st.expander(f"🚫 Técnicas descartadas ({len(plan['descartados'])})", expanded=True):
+        with st.expander(f"Técnicas descartadas ({len(plan['descartados'])})"):
             for d in plan["descartados"]:
                 extra = f" *Alternativa:* {d['alternativa']}" if d.get("alternativa") else ""
                 st.markdown(f"- **{d['algoritmo'].replace('*', chr(92) + '*')}:** {d['motivo']}{extra}")
@@ -427,7 +639,8 @@ def panel_motor(ses):
     if plan["pedir_datos"]:
         st.error("**Falta corregir antes de ejecutar:**\n\n" + "\n".join(f"- {x}" for x in plan["pedir_datos"]))
         return
-    if plan["listo"] and st.button("▶ Ejecutar experimento" if not ses["resultados"] else "▶ Volver a ejecutar", type="primary", width="stretch"):
+    etiqueta = "Ejecutar experimento" if not ses["resultados"] else "Volver a ejecutar"
+    if plan["listo"] and st.button(etiqueta, type="primary", width="stretch", icon=":material/play_arrow:"):
         try:
             with st.spinner("Ejecutando algoritmos…"):
                 ses["resultados"] = ejecutar_plan(plan)
@@ -436,70 +649,98 @@ def panel_motor(ses):
             st.error(f"Ocurrió un error y se conservó la sesión: {type(e).__name__}: {e}")
 
 
-def texto_algoritmo(r):
-    """Evidencias de cada algoritmo: ruta/solución, orden, terminación."""
-    if r.get("ruta"):
-        titulo = "Ruta encontrada" if r["exito"] else "Recorrido (no llegó al objetivo)"
-        ruta = " → ".join(_txt(n) for n in r["ruta"])
-    elif r.get("mejor_estado") is not None:
-        titulo, ruta = "Mejor solución", f"x = {r['mejor_estado']} (valor {r.get('mejor_valor')})"
+def kpis_html(r):
+    """Cuatro números clave arriba de cada resultado."""
+    if r.get("mejor_estado") is not None and not r.get("ruta"):
+        tarjetas = [("Mejor x", r["mejor_estado"], ""), ("Valor", r.get("mejor_valor"), ""),
+                    ("Generaciones / pasos", len(r.get("pasos") or []), ""),
+                    ("Resultado", "Terminó", "ok")]
     else:
-        titulo, ruta = "Resultado", "Sin camino"
-    etiqueta_orden = ("Orden de procesamiento (nodos extraídos de la frontera)" if r.get("tipo_orden") == "expandidos"
-                      else f"Orden ({r.get('tipo_orden', 'estados visitados')})")
-    orden = " → ".join(_txt(n) for n in (r.get("orden") or [])) or "—"
-    return titulo, ruta, etiqueta_orden, orden
+        exito = r.get("exito")
+        tarjetas = [("Resultado", "Llegó" if exito else "Sin ruta", "ok" if exito else "err"),
+                    ("Costo de la ruta", r.get("costo_total") if r.get("costo_total") is not None else "—", ""),
+                    ("Longitud (aristas)", r.get("longitud") if r.get("longitud") is not None else "—", ""),
+                    ("Nodos procesados", r.get("nodos_expandidos", len(r.get("orden") or [])), "")]
+    return "<div class='kpis'>" + "".join(
+        f"<div class='kpi'><div class='etiqueta'>{k}</div><div class='v {c}'>{_e(v)}</div></div>"
+        for k, v, c in tarjetas) + "</div>"
+
+
+NOTA_CLASE = {
+    "Greedy": "Semana 7 · frontera <code>(h(n), nodo)</code>: sale el menor h(n). Los costos no se usan para decidir.",
+    "A*": "Semana 8 · frontera <code>(f(n), h(n), nodo)</code>: sale el menor <code>f(n) = g(n) + h(n)</code>; "
+          "si empata, el menor h(n). Termina cuando el objetivo es <b>extraído</b> de la frontera.",
+    "UCS": "Semana 6 · cola de prioridad por <code>g(n)</code>, el costo acumulado desde el inicio.",
+    "BFS": "Semana 6 · fila FIFO: explora por niveles.",
+    "DFS": "Semana 6 · pila LIFO: profundiza primero por una rama.",
+}
 
 
 def panel_resultados(ses):
     resultados, plan = ses["resultados"], ses["plan"]
-    seccion("5 y 6", "Resultados y comparación")
+    seccion(5, "Resultados y comparación")
     plt.close("all")  # libera las figuras de la ejecución anterior
-    pestanas = st.tabs([f"🔹 {r['algoritmo']}" for r in resultados] + ["📊 Comparación"])
+    pestanas = st.tabs([r["algoritmo"] for r in resultados] + ["Comparación"])
     for pestana, r in zip(pestanas, resultados):
         with pestana:
-            titulo, ruta, etiqueta_orden, orden = texto_algoritmo(r)
-            (st.success if r.get("exito") else st.warning)(f"**{titulo}:** {ruta}")
-            st.markdown(f"**{etiqueta_orden}:** {orden}\n\n**Condición de terminación:** {r.get('terminacion')}")
+            st.markdown(kpis_html(r), unsafe_allow_html=True)
+            if r.get("ruta"):
+                titulo = "Ruta encontrada" if r["exito"] else "Recorrido (no llegó al objetivo)"
+                cuerpo = camino_html(r["ruta"], es_ruta=True)
+            elif r.get("mejor_estado") is not None:
+                titulo = "Mejor solución"
+                cuerpo = f"<span class='nodo'>x = {_e(r['mejor_estado'])}</span> valor {_e(r.get('mejor_valor'))}"
+            else:
+                titulo, cuerpo = "Resultado", "<span class='insignia err'>Sin camino</span>"
+            etiqueta_orden = ("Orden de procesamiento (nodos extraídos de la frontera)"
+                              if r.get("tipo_orden") == "expandidos"
+                              else f"Orden ({r.get('tipo_orden', 'estados visitados')})")
+            nota = NOTA_CLASE.get(r["algoritmo"])
+            st.markdown(f"<div class='bloque-res'><div class='etiqueta'>{titulo}</div>{cuerpo}"
+                        f"<div class='etiqueta' style='margin-top:12px'>{_e(etiqueta_orden)}</div>"
+                        f"{camino_html(r.get('orden') or [])}"
+                        f"<div class='etiqueta' style='margin-top:12px'>Condición de terminación</div>"
+                        f"<div style='font-size:.9rem'>{_e(r.get('terminacion'))}</div></div>"
+                        + (f"<div class='nota-clase'>{nota}</div>" if nota else ""), unsafe_allow_html=True)
             if r.get("mensaje") and not r["mensaje"].startswith(("Ruta", "Sin camino", "Mejor solución")):
                 st.info(f"**Nota:** {r['mensaje']}")
             if r["algoritmo"].startswith("HC") or r["algoritmo"] == "Hill Climbing":
-                st.caption("En Hill Climbing el peso de la arista se usa como f(A,B), el valor del estado al que "
-                           "se llega; no es un costo acumulado g(n).")
-            st.pyplot(dibujar(r, plan["entrada"]), width="stretch")
-            if r.get("historial_valor") is not None and r["algoritmo"] != "Algoritmo genético":
-                st.pyplot(grafica_convergencia(r), width="stretch")
-            st.markdown("**Métricas**")
-            st.dataframe(tabla_resumen(r).astype(str), hide_index=True, width="stretch")
+                st.markdown("<div class='nota-clase'>En Hill Climbing el peso de la arista se usa como "
+                            "<code>f(A,B)</code>, el valor del estado al que se llega; no es un costo acumulado "
+                            "<code>g(n)</code>.</div>", unsafe_allow_html=True)
             if r["algoritmo"] == "A*" and r.get("g_final"):
-                st.markdown("**g(n) final (mejor costo acumulado conocido):** "
-                            + ", ".join(f"g({n}) = {c}" for n, c in r["g_final"].items()))
-            if r["algoritmo"] in ("Greedy", "A*"):
-                st.caption("Frontera de clase: " + ("(h(n), nodo) → sale el menor h(n)." if r["algoritmo"] == "Greedy"
-                           else "(f(n), h(n), nodo) → sale el menor f(n) = g(n) + h(n); si empata, el menor h(n).")
-                           + " El algoritmo termina cuando el objetivo es EXTRAÍDO de la frontera.")
+                st.markdown("<div class='etiqueta'>g(n) final · mejor costo acumulado conocido</div><div class='camino'>"
+                            + "".join(f"<span class='nodo'>g({_e(n)}) = {_e(c)}</span>" for n, c in r["g_final"].items())
+                            + "</div>", unsafe_allow_html=True)
             if r.get("pasos"):
-                titulo_tabla = ("Tabla de iteraciones (Paso | Extrae | N(x) | …)" if r["algoritmo"] in ("Greedy", "A*")
-                                else "Traza paso a paso")
-                with st.expander(titulo_tabla, expanded=r["algoritmo"] in ("Greedy", "A*")):
+                es_clase = r["algoritmo"] in ("Greedy", "A*")
+                titulo_tabla = ("Tabla de iteraciones · Paso | Extrae | N(x) | …" if es_clase else "Traza paso a paso")
+                with st.expander(titulo_tabla, expanded=es_clase):
                     st.dataframe(pd.DataFrame(r["pasos"]).astype(str), hide_index=True, width="stretch")
+            with st.expander("Gráfica", expanded=True):
+                st.pyplot(dibujar(r, plan["entrada"]), width="stretch")
+                if r.get("historial_valor") is not None and r["algoritmo"] != "Algoritmo genético":
+                    st.pyplot(grafica_convergencia(r), width="stretch")
+            with st.expander("Todas las métricas"):
+                st.dataframe(tabla_resumen(r).astype(str), hide_index=True, width="stretch")
     with pestanas[-1]:
         comp = comparar(resultados, plan["experimento"])
-        st.markdown("**Tabla comparativa**")
+        st.markdown("<div class='etiqueta' style='margin:6px 0'>Conclusión automática</div>", unsafe_allow_html=True)
+        with st.container(border=True):
+            st.markdown(comp["conclusion"].replace("\n", "\n\n"))
+        if comp["advertencias"]:
+            st.warning("**Advertencias:**\n\n" + "\n".join(f"- {a}" for a in comp["advertencias"]))
+        st.markdown("<div class='etiqueta' style='margin:10px 0 6px 0'>Tabla comparativa</div>", unsafe_allow_html=True)
         st.dataframe(comp["tabla"].reset_index().astype(str), hide_index=True, width="stretch")
         for fig in comp["figuras"]:
             st.pyplot(fig, width="stretch")
-        st.markdown("#### Conclusión automática")
-        st.markdown(comp["conclusion"].replace("\n", "\n\n"))
-        if comp["advertencias"]:
-            st.warning("**Advertencias:**\n\n" + "\n".join(f"- {a}" for a in comp["advertencias"]))
 
 
 # ============================================================================
 # Página principal
 # ============================================================================
 def main():
-    st.set_page_config(page_title="Sistema experto IA", page_icon="🧠", layout="wide")
+    st.set_page_config(page_title="Sistema experto · Fundamentos de IA", page_icon="🧠", layout="wide")
     st.markdown(CSS, unsafe_allow_html=True)
     for clave, valor in (("ses", sesion_vacia()), ("version", 0), ("ultimo_archivo", None), ("aviso", None)):
         if clave not in st.session_state:
@@ -508,14 +749,15 @@ def main():
     panel_carga()
     ses = st.session_state.ses
 
-    st.markdown("<div class='hero'><h1>🧠 Sistema experto: búsqueda y optimización</h1>"
-                "<p>Carga un problema en JSON. El sistema lo analiza, te pregunta lo que falta, explica qué "
-                "reglas aplica y solo después ejecuta el experimento.</p></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='encabezado'><div class='logo'>{LOGO_SVG}</div><div>"
+                "<div class='ceja'>Fundamentos de IA · Proyecto integrador</div>"
+                "<h1>Sistema experto de búsqueda y optimización</h1>"
+                "<p>Analiza tu problema, pregunta lo que falta, explica qué reglas aplica y solo después "
+                "ejecuta los algoritmos.</p></div></div>", unsafe_allow_html=True)
     barra_pasos(ses)
 
     if ses["analisis"] is None:
-        st.info("👈 Empieza en la barra lateral (en celular, tócala con » arriba a la izquierda): sube un archivo JSON o elige uno de los ejemplos. "
-                "Las preguntas aparecerán según el tipo de problema que contenga.")
+        panel_bienvenida()
         return
 
     try:
