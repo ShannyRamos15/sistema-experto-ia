@@ -132,4 +132,12 @@ next(b for b in at.button if "Ejecutar experimento" in b.label).click().run()
 assert any("D: cand.7, conserva 5" in m.value and "class='traza'" in m.value for m in at.markdown), "texto completo en la traza de A*"
 assert "Semana" not in texto(at), "sin referencias a 'Semana N'"
 print("ok  traza de A* completa y sin 'Semana N'")
+
+# 6) La vista del problema aparece al cargar (antes de responder) y no aparece con un JSON inválido
+at = cargar(abrir(), "15_grafo_clase_greedy_astar.json")
+assert len(at.get("imgs")) + len(at.get("pyplot")) >= 1 or "Vista del problema cargado" in texto(at), "falta la vista"
+assert "Vista del problema cargado" in texto(at)
+at = cargar(abrir(), "11_invalido_vecino_inexistente.json")
+assert "Vista del problema cargado" not in texto(at)
+print("ok  vista del problema al cargar (y oculta si el JSON es inválido)")
 print("Todas las pruebas pasaron")

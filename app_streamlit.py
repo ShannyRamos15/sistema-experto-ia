@@ -28,10 +28,10 @@ import streamlit as st
 import streamlit.components.v1 as components
 
 from analisis import analizar_json, aplicar_direccion, agregar_heuristica
-from motor import preguntas_pendientes, inferir, METAS
+from motor import preguntas_pendientes, inferir, METAS, normalizar_nodo
 from busquedas import ejecutar_busqueda
 from optimizacion import ejecutar_optimizacion
-from comparacion import dibujar, grafica_convergencia, tabla_resumen, comparar, NOMBRE_CRITERIO
+from comparacion import dibujar, dibujar_problema, grafica_convergencia, tabla_resumen, comparar, NOMBRE_CRITERIO
 
 CARPETA_EJEMPLOS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ejemplos_json")
 
@@ -484,6 +484,29 @@ def panel_datos(ses):
     filas = [(k, str(v)) for k, v in filas if v is not None]
     with st.expander("Ver todos los hechos detectados"):
         st.dataframe(pd.DataFrame(filas, columns=["Dato detectado", "Valor"]), hide_index=True, width="stretch")
+    panel_vista(ses)
+
+
+def panel_vista(ses):
+    """Muestra el grafo / árbol / laberinto cargado ANTES de las preguntas, para responderlas viéndolo."""
+    a, r = ses["analisis"], ses["respuestas"]
+    try:
+        inicio = normalizar_nodo(r.get("inicio"), a) if r.get("inicio") is not None else None
+        objetivo = normalizar_nodo(r.get("objetivo"), a) if r.get("objetivo") is not None else None
+        fig = dibujar_problema(a, inicio, objetivo)
+    except Exception as e:  # la vista nunca debe impedir seguir con las preguntas
+        st.warning(f"No se pudo dibujar el problema: {type(e).__name__}: {e}")
+        return
+    if fig is None:
+        return
+    st.markdown("<div class='etiqueta' style='margin:14px 0 6px 0'>Vista del problema cargado</div>",
+                unsafe_allow_html=True)
+    with st.container(border=True):
+        _, centro, _ = st.columns([1, 6, 1])
+        centro.pyplot(fig, width="stretch")
+        st.caption("Usa esta vista para responder las preguntas de abajo (inicio, objetivo, dirección, etc.). "
+                   "Cuando elijas inicio y objetivo, aparecerán marcados aquí.")
+    plt.close(fig)
 
 
 def panel_preguntas(ses):

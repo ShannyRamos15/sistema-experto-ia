@@ -136,6 +136,49 @@ def _dibujar_laberinto(resultado, entrada):
     return fig
 
 
+def dibujar_problema(analisis, inicio=None, objetivo=None):
+    """
+    Vista del problema RECIÉN CARGADO, antes de las preguntas: grafo/árbol con costos (y h(n) si hay),
+    laberinto como cuadrícula o los valores del problema de optimización. Resalta inicio y objetivo
+    si el usuario ya los eligió. Devuelve None si no hay nada que dibujar (archivo inválido).
+    """
+    if analisis is None or analisis.get("estado") == "invalido":
+        return None
+    problema = analisis.get("problema") or {}
+    vacio = {"algoritmo": "", "orden": [], "ruta": None, "exito": False}
+    if problema.get("optimizacion"):
+        datos = problema["optimizacion"]
+        d, valores = datos["dominio"], datos["valores_objetivo"]
+        xs = [d["min"] + i * d["paso"] for i in range(len(valores))]
+        fig, ax = plt.subplots(figsize=(6.6, 3.6))
+        ax.bar(xs, valores, color="#c7d2fe", edgecolor="#4f46e5", width=d["paso"] * 0.8)
+        for x, v in zip(xs, valores):
+            ax.text(x, v, str(v), ha="center", va="bottom", fontsize=8)
+        ax.set_xlabel("x (solución candidata)")
+        ax.set_ylabel("f(x)")
+        ax.set_title(f"Problema de optimización: {datos.get('problema', '')} ({len(valores)} soluciones)", fontsize=11)
+        fig.tight_layout()
+        return fig
+    entrada = {"inicio": inicio, "objetivo": objetivo, "heuristica": problema.get("heuristica")}
+    if problema.get("laberinto") is not None:
+        entrada["laberinto"] = problema["laberinto"]
+        fig = _dibujar_laberinto(vacio, entrada)
+        fig.axes[0].set_title("Laberinto cargado (negro = pared 1, blanco = libre 0)", fontsize=10)
+        return fig
+    if not problema.get("grafo"):
+        return None
+    entrada["grafo"] = problema["grafo"]
+    fig = _dibujar_grafo(vacio, entrada)
+    h = analisis["hechos"]
+    tipo = "Árbol" if h.get("es_arbol") else "Grafo"
+    sentido = {True: "dirigido", False: "no dirigido"}.get(h.get("dirigido"), "dirección por confirmar")
+    fig.axes[0].set_title(f"{tipo} cargado ({sentido}, {h.get('num_nodos')} nodos)", fontsize=11)
+    for texto in fig.texts:
+        texto.set_text("Número en arista = costo" + (" · h = heurística" if entrada["heuristica"] else "")
+                       + " · borde verde = inicio · borde rojo = objetivo")
+    return fig
+
+
 def grafica_convergencia(resultado):
     """Valor por iteración (Hill Climbing) o mejor fitness por generación (genético)."""
     fig, ax = plt.subplots(figsize=(7, 3.8))
