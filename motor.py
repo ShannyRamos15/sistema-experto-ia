@@ -200,9 +200,22 @@ def preguntas_pendientes(analisis, respuestas=None):
 
     # P3: dirección ambigua. Va sola porque cambia todos los hechos.
     if analisis["hechos"]["dirigido"] is None and _es_grafo(analisis) and respuestas.get("dirigido") is None:
+        grafo = analisis["problema"].get("grafo") or {}
+        conexiones = [(n, v) for n, vs in grafo.items() for v in vs]
+        sin_regreso = [(n, v) for n, v in conexiones if n not in grafo.get(v, {})]
+        if conexiones and len(sin_regreso) == len(conexiones):
+            # Ninguna conexión tiene regreso: casi seguro es dirigido; se sugiere, pero decide el usuario
+            sugerido = True
+            ayuda = (f"Ninguna de las {len(conexiones)} conexiones tiene regreso (por ejemplo {sin_regreso[0][0]}→"
+                     f"{sin_regreso[0][1]} existe pero {sin_regreso[0][1]}→{sin_regreso[0][0]} no), y el archivo "
+                     "no declara \"dirigido\". Por eso se sugiere: dirigido.")
+        else:
+            sugerido = None
+            ayuda = (f"{len(sin_regreso)} de {len(conexiones)} conexiones no tienen regreso y el archivo no "
+                     "indica si es a propósito.")
         return [_pregunta("P3", "¿Las conexiones del grafo son dirigidas (de un solo sentido)?",
                           "dirigido", "si_no", [True, False], ["Sí, dirigidas", "No, van en ambos sentidos"],
-                          ayuda="El archivo tiene conexiones sin regreso y no indica si es a propósito.")]
+                          sugerido=sugerido, ayuda=ayuda)]
 
     pendientes = []
     meta = _meta(analisis, respuestas)

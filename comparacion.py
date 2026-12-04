@@ -63,7 +63,7 @@ def _dibujar_grafo(resultado, entrada):
     for nodo, vecinos in grafo.items():
         for vecino, costo in vecinos.items():
             G.add_edge(nodo, vecino, peso=costo)
-    pos = _posiciones(G)
+    pos, ancho, alto = _posiciones(G)
 
     turno = {}
     for i, nodo in enumerate(resultado.get("orden") or []):
@@ -74,47 +74,202 @@ def _dibujar_grafo(resultado, entrada):
         colores.append(COLOR_EXPANDIDO if n in turno else "white")
         bordes.append(COLOR_INICIO if n == inicio else COLOR_OBJETIVO if n == objetivo else "black")
     h = entrada.get("heuristica") or {}
-    def _etiqueta(n):
-        # Como en los cuadernos de clase: h(n) en cada nodo cuando hay heurística
-        partes = [_txt(n)] + ([f"h={h[n]}"] if n in h else []) + ([f"#{turno[n]}"] if n in turno else [])
-        return "\n".join(partes)
-    etiquetas = {n: _etiqueta(n) for n in G.nodes}
     ruta = resultado.get("ruta") or []
     aristas_ruta = list(zip(ruta[:-1], ruta[1:]))
 
-    fig, ax = plt.subplots(figsize=(6.6, 4.8))
+    fig, ax = plt.subplots(figsize=(ancho, alto))
+    # Tamaño del nodo según el espacio libre entre nodos, para que nunca se encimen
+    diametro = _diametro_nodo(pos, ancho, alto)          # en puntos tipográficos
+    tam_nodo = diametro ** 2
+    letra = max(7, min(12, diametro * 0.42))
     # node_size igual al de los nodos para que las puntas de flecha no queden escondidas debajo
-    flechas = ({"arrows": True, "arrowsize": 18, "node_size": 2300} if dirigido else {"arrows": False})
-    nx.draw_networkx_edges(G, pos, ax=ax, edge_color="gray", width=1.2, **flechas)
-    nx.draw_networkx_nodes(G, pos, ax=ax, node_size=2300, node_color=colores, edgecolors=bordes, linewidths=2.5)
-    nx.draw_networkx_labels(G, pos, ax=ax, labels=etiquetas, font_size=11)
+    flechas = ({"arrows": True, "arrowsize": max(10, letra * 1.3), "node_size": tam_nodo,
+                "arrowstyle": "-|>"} if dirigido else {"arrows": False})
+    nx.draw_networkx_edges(G, pos, ax=ax, edge_color="#9e9e9e", width=1.1, **flechas)
     if aristas_ruta:
-        nx.draw_networkx_edges(G, pos, ax=ax, edgelist=aristas_ruta, edge_color=COLOR_RUTA, width=4, **flechas)
+        nx.draw_networkx_edges(G, pos, ax=ax, edgelist=aristas_ruta, edge_color=COLOR_RUTA, width=3.2, **flechas)
+    nx.draw_networkx_nodes(G, pos, ax=ax, node_size=tam_nodo, node_color=colores, edgecolors=bordes,
+                           linewidths=[3 if b != "black" else 1.4 for b in bordes])
+    nx.draw_networkx_labels(G, pos, ax=ax, labels={n: _txt(n) for n in G.nodes}, font_size=letra,
+                            font_weight="bold")
     if any(c != 1 for vs in grafo.values() for c in vs.values()):
-        nx.draw_networkx_edge_labels(G, pos, ax=ax, font_size=10,
-                                     edge_labels={(a, b): d["peso"] for a, b, d in G.edges(data=True)})
-    ax.set_title(_titulo(resultado), fontsize=11)
+        nx.draw_networkx_edge_labels(G, pos, ax=ax, font_size=max(7, letra - 2.5), label_pos=0.5,
+                                     edge_labels={(a, b): d["peso"] for a, b, d in G.edges(data=True)},
+                                     bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "none", "alpha": 0.9})
+    # h(n) arriba del nodo (como en los cuadernos de clase) y turno de expansión #n abajo, fuera del círculo
+    radio = diametro / 2
+    for n, (x, y) in pos.items():
+        if n in h:
+            ax.annotate(f"h={h[n]}", (x, y), xytext=(0, radio + 2), textcoords="offset points", ha="center",
+                        va="bottom", fontsize=max(6.5, letra - 3), color="#1d4ed8",
+                        bbox={"boxstyle": "round,pad=0.1", "fc": "white", "ec": "none", "alpha": 0.85})
+        if n in turno:
+            ax.annotate(f"#{turno[n]}", (x, y), xytext=(0, -radio - 2), textcoords="offset points", ha="center",
+                        va="top", fontsize=max(6.5, letra - 3), color="#374151",
+                        bbox={"boxstyle": "round,pad=0.1", "fc": "white", "ec": "none", "alpha": 0.85})
+    ax.set_title(_titulo(resultado, ancho=int(ancho * 11)), fontsize=11)
     ax.axis("off")
-    fig.tight_layout(rect=(0, 0.05, 1, 1))   # deja una franja abajo para la leyenda, fuera del grafo
-    fig.text(0.01, 0.015, "Borde verde = inicio · borde rojo = objetivo · relleno = expandido · "
-             "#n = turno de expansión · rojo = ruta", fontsize=8, color="dimgray")
+    _margen_para_nodos(ax, pos, ancho, alto, radio, extra_arriba=14 if h else 4, extra_abajo=14 if turno else 4)
+    fig.tight_layout(rect=(0, 0.04, 1, 1))   # deja una franja abajo para la leyenda, fuera del grafo
+    fig.text(0.01, 0.012, "Borde verde = inicio · borde rojo = objetivo · relleno = expandido · "
+             "#n = turno de expansión · rojo = ruta" + (" · h = heurística" if h else ""),
+             fontsize=8, color="dimgray")
     return fig
 
 
+def _por_niveles(G):
+    """
+    Niveles para un acomodo jerárquico (como se dibujan los árboles en clase):
+      - grafo dirigido sin ciclos: generaciones topológicas (S arriba/izquierda, objetivo al final);
+      - árbol no dirigido: niveles por anchura desde la raíz (primer nodo del archivo).
+    Devuelve None si el grafo no es de ese tipo.
+    """
+    if G.is_directed():
+        if not nx.is_directed_acyclic_graph(G):
+            return None
+        return [list(nivel) for nivel in nx.topological_generations(G)]
+    if len(G) > 1 and nx.is_tree(G):
+        raiz = next(iter(G.nodes))
+        return [list(nivel) for nivel in nx.bfs_layers(G, raiz)]
+    return None
+
+
+def _ordenar_niveles(G, niveles):
+    """Dentro de cada nivel se respeta el orden en que vienen los nodos en el archivo (S, A, B, C...)."""
+    orden = {n: i for i, n in enumerate(G.nodes)}
+    return [sorted(nivel, key=orden.get) for nivel in niveles]
+
+
 def _posiciones(G):
-    """Acomodo estable de los nodos (kamada_kawai necesita scipy; si no está, spring_layout)."""
-    try:
-        return nx.kamada_kawai_layout(G) if len(G) > 2 else nx.spring_layout(G, seed=1)
-    except ImportError:
+    """
+    Acomodo estable y legible de los nodos. Devuelve (pos, ancho_figura, alto_figura).
+      - Dirigido sin ciclos o árbol -> por niveles (jerárquico), de izquierda a derecha si hay más
+        niveles que nodos por nivel, si no de arriba hacia abajo.
+      - Cualquier otro grafo -> kamada_kawai (spring_layout con semilla si falta scipy), girado
+        para que quede horizontal, con la figura más grande cuantos más nodos haya.
+    """
+    niveles = _por_niveles(G)
+    if niveles:
+        niveles = _ordenar_niveles(G, niveles)
+        profundo, ancho_max = len(niveles), max(len(nv) for nv in niveles)
+        horizontal = profundo > ancho_max
+        pos = {}
+        for k, nivel in enumerate(niveles):
+            for i, n in enumerate(nivel):
+                desplazado = i - (len(nivel) - 1) / 2          # centra cada nivel
+                pos[n] = (k, -desplazado) if horizontal else (desplazado, -k)
+        columnas, filas = (profundo, ancho_max) if horizontal else (ancho_max, profundo)
+        ancho = min(13, max(5.5, 1.35 * columnas + 1))
+        alto = min(9, max(3.6, 1.2 * filas + 1.2))
+        return pos, ancho, alto
+    pos = _mejor_acomodo(G)
+    pos = _girar_horizontal(pos)
+    # El primer nodo del archivo (normalmente el inicio) queda a la izquierda
+    primero = next(iter(G.nodes))
+    if pos[primero][0] > sum(p[0] for p in pos.values()) / len(pos):
+        pos = {n: (-x, y) for n, (x, y) in pos.items()}
+    xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
+    rx, ry = (max(xs) - min(xs)) or 1, (max(ys) - min(ys)) or 1
+    area = 1.6 * len(G) + 12                                   # pulgadas² aprox. según número de nodos
+    proporcion = min(2.2, max(1.2, rx / ry))
+    ancho = min(13, max(5.5, math.sqrt(area * proporcion)))
+    alto = min(8.5, max(3.6, ancho / proporcion))
+    return pos, ancho, alto
+
+
+def _mejor_acomodo(G):
+    """
+    Prueba varios acomodos con resorte (kamada_kawai, que necesita scipy; si no, spring_layout con
+    semilla fija) y se queda con el que tenga MENOS aristas cruzadas y, en empate, nodos más separados.
+    Siempre da el mismo dibujo para el mismo archivo.
+    """
+    if len(G) <= 2:
         return nx.spring_layout(G, seed=1)
+    candidatos = []
+    iniciales = [None, nx.spring_layout(G, seed=1)]
+    if nx.check_planarity(G)[0]:
+        iniciales.append(nx.planar_layout(G))      # un dibujo plano evita que el resorte se "tuerza"
+    for inicial in iniciales:
+        try:
+            candidatos.append(nx.kamada_kawai_layout(G, pos=inicial))
+        except ImportError:                          # sin scipy
+            candidatos.append(nx.spring_layout(G, seed=1, pos=inicial, iterations=300,
+                                               k=1.5 / math.sqrt(len(G))))
+    return min(candidatos, key=lambda p: (_cruces(G, p), -_separacion_minima(p)))
+
+
+def _cruces(G, pos):
+    """Número de pares de aristas que se cruzan en el dibujo (sin contar las que comparten un nodo)."""
+    aristas = [(a, b) for a, b in G.edges if a != b]
+    if len(aristas) > 400:
+        return 0
+    def lado(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    total = 0
+    for i, (a, b) in enumerate(aristas):
+        for c, d in aristas[i + 1:]:
+            if len({a, b, c, d}) < 4:
+                continue
+            p1, p2, p3, p4 = pos[a], pos[b], pos[c], pos[d]
+            if lado(p1, p2, p3) * lado(p1, p2, p4) < 0 and lado(p3, p4, p1) * lado(p3, p4, p2) < 0:
+                total += 1
+    return total
+
+
+def _separacion_minima(pos):
+    """Menor distancia entre dos nodos, relativa al tamaño total del dibujo."""
+    puntos = list(pos.values())
+    xs, ys = [p[0] for p in puntos], [p[1] for p in puntos]
+    tam = max(max(xs) - min(xs), max(ys) - min(ys)) or 1
+    return min(math.dist(a, b) for i, a in enumerate(puntos) for b in puntos[i + 1:]) / tam
+
+
+def _girar_horizontal(pos):
+    """Gira el dibujo para que su eje más largo quede horizontal (aprovecha mejor la pantalla)."""
+    if len(pos) < 3:
+        return pos
+    xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    angulo = 0.5 * math.atan2(2 * sxy, sxx - syy)
+    c, s = math.cos(-angulo), math.sin(-angulo)
+    return {n: ((x - mx) * c - (y - my) * s, (x - mx) * s + (y - my) * c) for n, (x, y) in pos.items()}
+
+
+def _margen_para_nodos(ax, pos, ancho, alto, radio, extra_arriba, extra_abajo):
+    """Deja espacio alrededor para que ningún círculo ni su h(n) / #n quede cortado por el borde."""
+    xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
+    rx, ry = (max(xs) - min(xs)) or 1, (max(ys) - min(ys)) or 1
+    ex, ey = (ancho * 0.84 * 72) / rx, (alto * 0.78 * 72) / ry
+    ax.set_xlim(min(xs) - (radio + 8) / ex, max(xs) + (radio + 8) / ex)
+    ax.set_ylim(min(ys) - (radio + extra_abajo + 4) / ey, max(ys) + (radio + extra_arriba + 4) / ey)
+
+
+def _diametro_nodo(pos, ancho, alto):
+    """Diámetro del nodo (puntos) = 55 % de la menor distancia entre dos nodos en la figura, entre 22 y 44."""
+    xs, ys = [p[0] for p in pos.values()], [p[1] for p in pos.values()]
+    rx, ry = (max(xs) - min(xs)) or 1, (max(ys) - min(ys)) or 1
+    ex, ey = (ancho * 0.84 * 72) / rx, (alto * 0.78 * 72) / ry  # puntos por unidad del acomodo
+    puntos = [(x * ex, y * ey) for x, y in pos.values()]
+    minima = min((math.dist(a, b) for i, a in enumerate(puntos) for b in puntos[i + 1:]), default=60)
+    return max(22, min(44, 0.55 * minima))
 
 
 def _dibujar_laberinto(resultado, entrada):
     matriz = entrada["laberinto"]
     filas, columnas = len(matriz), len(matriz[0])
-    fig, ax = plt.subplots(figsize=(max(4, columnas * 0.9), max(3.5, filas * 0.9)))
+    # Celda de ~0.6 pulgadas (más chica si el laberinto es grande) para que quepa en la pantalla
+    lado = max(0.35, min(0.9, 7.5 / max(filas, columnas)))
+    fig, ax = plt.subplots(figsize=(max(4, columnas * lado + 1.2), max(3.5, filas * lado + 1.4)))
     vista = [[0.0 if matriz[f][c] == 1 else 1.0 for c in range(columnas)] for f in range(filas)]
-    ax.imshow(vista, cmap="gray", vmin=0, vmax=1)
+    ax.imshow(vista, cmap=matplotlib.colors.ListedColormap(["#1f2937", "white"]), vmin=0, vmax=1)
+    # Rejilla fina para distinguir cada celda (fila, columna)
+    ax.set_xticks([c - 0.5 for c in range(1, columnas)], minor=True)
+    ax.set_yticks([f - 0.5 for f in range(1, filas)], minor=True)
+    ax.grid(which="minor", color="#d1d5db", linewidth=0.8)
+    ax.tick_params(which="minor", length=0)
     turno = {}
     for i, celda in enumerate(resultado.get("orden") or []):
         turno.setdefault(celda, i + 1)
@@ -126,7 +281,10 @@ def _dibujar_laberinto(resultado, entrada):
         ax.plot([c for _, c in ruta], [f for f, _ in ruta], color=COLOR_RUTA, linewidth=3)
     for celda, letra, color in ((entrada.get("inicio"), "S", COLOR_INICIO), (entrada.get("objetivo"), "G", COLOR_OBJETIVO)):
         if celda is not None:
-            ax.text(celda[1], celda[0], letra, ha="center", va="center", fontsize=14, fontweight="bold", color=color)
+            ax.add_patch(plt.Rectangle((celda[1] - 0.45, celda[0] - 0.45), 0.9, 0.9, fill=False,
+                                       edgecolor=color, linewidth=2.5))
+            ax.text(celda[1], celda[0], letra, ha="center", va="center", fontsize=13, fontweight="bold", color=color,
+                    zorder=5, bbox={"boxstyle": "circle,pad=0.15", "fc": "white", "ec": color, "lw": 1.5})
     ax.set_xticks(range(columnas))
     ax.set_yticks(range(filas))
     ax.set_xlabel("columna")
@@ -163,7 +321,8 @@ def dibujar_problema(analisis, inicio=None, objetivo=None):
     if problema.get("laberinto") is not None:
         entrada["laberinto"] = problema["laberinto"]
         fig = _dibujar_laberinto(vacio, entrada)
-        fig.axes[0].set_title("Laberinto cargado (negro = pared 1, blanco = libre 0)", fontsize=10)
+        filas, columnas = len(problema["laberinto"]), len(problema["laberinto"][0])
+        fig.axes[0].set_title(f"Laberinto cargado ({filas} x {columnas}) · oscuro = pared (1) · blanco = libre (0)", fontsize=10)
         return fig
     if not problema.get("grafo"):
         return None

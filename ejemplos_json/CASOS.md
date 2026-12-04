@@ -24,3 +24,12 @@ Cada archivo dice qué prueba cubre y qué debe pasar. Los resultados de `analiz
 | 13_invalido_laberinto_irregular.json | Archivo defectuoso | — | Inválido: fila 1 corta y celda con valor 2 |
 
 El caso "objetivo inexistente" se prueba en la interfaz: los menús solo ofrecen nodos del archivo, y en laberinto se rechaza una coordenada fuera de rango o sobre una pared.
+
+## Archivos del profesor (carpeta `pruebas_profesor/`, se revisan con `python pruebas_profesor.py`)
+
+| Archivo | Modelo detectado | Preguntas | Resultado verificado (con networkx / a mano) |
+| --- | --- | --- | --- |
+| prueba1.json | Grafo sin costos, no dirigido, 18 nodos, 31 aristas | P2, inicio, objetivo | A→R: BFS 9 pasos (mínimo); DFS 12 pasos |
+| prueba2.json | Grafo ponderado, no dirigido, 18 nodos, 31 aristas | P2, inicio, objetivo (+R4 si "menor costo") | A→R: UCS costo 52 (óptimo); BFS costo 62; DFS costo 66 |
+| prueba4.json | Laberinto 10 x 10, 60 celdas libres, Manhattan | P2, inicio, objetivo, movimientos, costo | (0,0)→(9,9) con 4 mov.: BFS/UCS/A* 24 pasos (óptimo); Greedy 28 |
+| prueba5.json | Grafo con heurística (pares [vecino, costo]), 24 nodos, h hacia Z admisible | P3 (sugiere "dirigido": ninguna conexión tiene regreso), P2, inicio, objetivo | S→Z dirigido: A* y UCS costo 26 (óptimo, S→C→G→J→M→Q→U→Z); Greedy 34; BFS/DFS 33 |
