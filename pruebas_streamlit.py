@@ -110,7 +110,7 @@ print("ok  listas de pares del manual §4.4 (A* y UCS costo 9, Greedy costo 11)"
 def aviso_contraste(at):
     return any("Cambiaste el contraste" in c.value for c in at.caption)
 at = cargar(abrir(), "01_grafo_sin_costos.json")
-siguiente(at, "Camino de menor costo")
+siguiente(at, "Camino de menor costo (sin costos: cada conexión vale 1)")
 siguiente(at, "A")
 siguiente(at, "H")
 siguiente(at, "No, usar solo técnicas compatibles")

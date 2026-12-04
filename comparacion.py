@@ -332,8 +332,10 @@ def dibujar_problema(analisis, inicio=None, objetivo=None):
     tipo = "Árbol" if h.get("es_arbol") else "Grafo"
     sentido = {True: "dirigido", False: "no dirigido"}.get(h.get("dirigido"), "dirección por confirmar")
     fig.axes[0].set_title(f"{tipo} cargado ({sentido}, {h.get('num_nodos')} nodos)", fontsize=11)
+    con_costos = h.get("tiene_costos")
     for texto in fig.texts:
-        texto.set_text("Número en arista = costo" + (" · h = heurística" if entrada["heuristica"] else "")
+        texto.set_text(("Número en arista = costo" if con_costos else "Sin costos en el archivo: cada conexión vale 1")
+                       + (" · h = heurística" if entrada["heuristica"] else "")
                        + " · borde verde = inicio · borde rojo = objetivo")
     return fig
 

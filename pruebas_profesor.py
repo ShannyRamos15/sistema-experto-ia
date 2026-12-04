@@ -50,6 +50,12 @@ revisar(preguntas_pendientes(a5)[0]["valor_sugerido"] is True,
 revisar(a5["hechos"]["objetivo_heuristica"] == "Z" and a5["hechos"]["heuristica_admisible"],
         "prueba5.json: h(n) hacia Z y admisible")
 revisar(not analizar_json(leer("prueba1.json"))["hechos"]["tiene_costos"], "prueba1.json: sin costos (costo 1)")
+p1 = preguntas_pendientes(analizar_json(leer("prueba1.json")))[0]
+revisar("cada conexión vale 1" in p1["etiquetas"][p1["opciones"].index("costo_minimo")] and "no trae costos" in p1["ayuda"],
+        "prueba1.json: 'menor costo' aclara que sin costos cada conexión vale 1")
+p2 = preguntas_pendientes(analizar_json(leer("prueba2.json")))[0]
+revisar(p2["etiquetas"][p2["opciones"].index("costo_minimo")] == "Camino de menor costo" and not p2["ayuda"],
+        "prueba2.json: con costos, la opción 'menor costo' no lleva aclaración")
 
 
 # 2) Resultados de cada algoritmo: (archivo, respuestas, {algoritmo: (costo, pasos)})

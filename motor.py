@@ -221,7 +221,15 @@ def preguntas_pendientes(analisis, respuestas=None):
     meta = _meta(analisis, respuestas)
     if meta is None:
         metas = _metas_posibles(analisis)
-        pendientes.append(_pregunta("P2", "¿Qué buscas?", "meta", "opciones", metas, [METAS[m] for m in metas]))
+        etiquetas = [METAS[m] for m in metas]
+        ayuda = ""
+        if _es_grafo(analisis) and not analisis["hechos"]["tiene_costos"]:
+            # Grafo sin costos (manual §4.1): se usa costo 1 por conexión y se explica para no confundir
+            etiquetas[metas.index("costo_minimo")] = "Camino de menor costo (sin costos: cada conexión vale 1)"
+            ayuda = ("Tu archivo no trae costos, así que cada conexión vale 1 (manual §4.1). Con eso, el camino de "
+                     "menor costo es el mismo que el de pocos pasos: esa opción sirve para comprobar que BFS y UCS "
+                     "dan el mismo resultado.")
+        pendientes.append(_pregunta("P2", "¿Qué buscas?", "meta", "opciones", metas, etiquetas, ayuda=ayuda))
         return pendientes  # las demás preguntas dependen de la meta
 
     nodos = analisis["hechos"]["nodos"]
