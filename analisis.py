@@ -458,10 +458,17 @@ def _analizar_grafo(datos, formato, resultado):
         dirigido, sin_regreso = _analizar_direccion(grafo)
         if dirigido is None:
             muestra = ", ".join(sin_regreso[:5]) + ("..." if len(sin_regreso) > 5 else "")
-            resultado["avisos"].append(
-                f"No se puede confirmar si el grafo es dirigido: hay conexiones sin regreso ({muestra}). "
-                "Se preguntará al usuario."
-            )
+            total = sum(len(v) for v in grafo.values())
+            if len(sin_regreso) == total:
+                resultado["avisos"].append(
+                    f"Ninguna de las {total} conexiones tiene regreso ({muestra}): lo más probable es que el grafo "
+                    "sea DIRIGIDO, pero el archivo no lo declara. Se preguntará al usuario para confirmarlo."
+                )
+            else:
+                resultado["avisos"].append(
+                    f"No se puede confirmar si el grafo es dirigido: hay conexiones sin regreso ({muestra}). "
+                    "Se preguntará al usuario."
+                )
         else:
             resultado["avisos"].append("Todas las conexiones tienen regreso: se interpreta como grafo NO dirigido.")
     else:

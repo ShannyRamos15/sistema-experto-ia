@@ -502,7 +502,9 @@ def panel_vista(ses):
     st.markdown("<div class='etiqueta' style='margin:14px 0 6px 0'>Vista del problema cargado</div>",
                 unsafe_allow_html=True)
     with st.container(border=True):
-        _, centro, _ = st.columns([1, 6, 1])
+        # Grafos grandes y apaisados usan todo el ancho; los pequeños y los laberintos (cuadrados) van centrados
+        ancho, alto = fig.get_size_inches()
+        _, centro, _ = st.columns([1, 30, 1] if ancho >= 8 and ancho / alto > 1.4 else [1, 4, 1])
         centro.pyplot(fig, width="stretch")
         st.caption("Usa esta vista para responder las preguntas de abajo (inicio, objetivo, dirección, etc.). "
                    "Cuando elijas inicio y objetivo, aparecerán marcados aquí.")

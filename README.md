@@ -66,6 +66,7 @@ python pruebas_busquedas.py
 python pruebas_optimizacion.py
 python pruebas_flujo.py      # recorre los casos como lo haría la interfaz (requiere gradio)
 python pruebas_streamlit.py  # abre la página de Streamlit sin navegador y recorre los casos
+python pruebas_profesor.py   # los 4 JSON del profesor (pruebas_profesor/): modelo, preguntas, resultados y dibujo
 ```
 
 ## Formatos de JSON aceptados
